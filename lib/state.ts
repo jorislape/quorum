@@ -2,27 +2,21 @@
 
 import type { QuorumState } from "./types";
 
-export const STORAGE_KEY = "quorum.v1";
+export const STORAGE_KEY = "quorum.i3.v2";
 export const SHARE_PARAM = "d";
 
 export const emptyState = (): QuorumState => ({
-  v: 1,
+  v: 2,
   step: 0,
-  programmed: { rule: "", owner: "" },
-  question: "",
-  members: [],
-  lenses: { structural: "", human: "", political: "", symbolic: "" },
-  options: [],
-  criteria: [],
-  criteriaLocked: false,
-  scores: {},
-  risk: {},
+  companyA: "",
+  companyB: "",
+  people: [],
+  practices: [],
+  predictions: {},
+  ratings: {},
   submitted: [],
-  scoringIndex: 0,
   revealed: false,
-  daCase: "",
-  daSubmitted: false,
-  escalationTrigger: "",
+  revisitTrigger: "",
   acks: {},
 });
 
@@ -41,7 +35,7 @@ export function decodeState(code: string): QuorumState | null {
     const bin = atob(b64 + "===".slice((b64.length + 3) % 4));
     const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
     const parsed = JSON.parse(new TextDecoder().decode(bytes));
-    if (parsed && parsed.v === 1) return { ...emptyState(), ...parsed };
+    if (parsed && parsed.v === 2) return { ...emptyState(), ...parsed };
   } catch {
     /* invalid link */
   }
@@ -53,7 +47,7 @@ export function loadLocal(): QuorumState | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return parsed?.v === 1 ? { ...emptyState(), ...parsed } : null;
+    return parsed?.v === 2 ? { ...emptyState(), ...parsed } : null;
   } catch {
     return null;
   }

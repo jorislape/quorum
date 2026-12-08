@@ -1,218 +1,159 @@
 // COMPUTE. Pure functions, no UI, no decisions. Missing data is null ("not scored"), never 0.
 
-import { AGREEMENT_MAX_SPREAD } from "./theory";
-import type { Condition, Criterion, Member, Option, QuorumState } from "./types";
+import { T } from "./theory";
+import type { Evidence, Person, Practice, QuorumState } from "./types";
 
-export interface CellStat {
-  optionId: string;
-  criterionId: string;
-  mean: number | null; // null = not scored by anyone
-  spread: number | null; // null = fewer than 2 scores
-  scorers: number;
-  missing: string[]; // member names who have not scored this cell
+export interface PracticeStat {
+  practice: Practice;
+  meanA: number | null;
+  meanB: number | null;
+  gap: number | null;
+  importance: number | null; // mean across everyone who rated it
+  weightedClash: number | null;
+  share: number | null; // % of the total weighted clash
+  evidence: Record<Evidence, number>;
+  evidenceRaters: number;
+  uncertainPct: number; // % of raters tagging UNCERTAINTY
+  observedTag: "CERTAINTY" | "RISK" | null; // CERTAINTY or RISK held by >= the majority threshold
+  uncertainFlag: boolean;
+  missing: string[]; // names of people who have not fully rated this practice
 }
 
-export interface OptionTotal {
-  optionId: string;
-  name: string;
-  total: number | null; // weighted, on the 1-5 scale; null if any cell is missing
-  vsTeamMean: number | null;
-  missingCells: number;
+export interface FurthestPair {
+  a: Person;
+  b: Person;
+  scoreA: number;
+  scoreB: number;
 }
 
-export interface CriterionDisagreement {
-  criterionId: string;
-  name: string;
-  weight: number;
-  spreadSum: number;
-  share: number; // % of total disagreement, 0..100
-  maxSpread: number;
-  agreed: boolean;
-}
-
-export interface MemberPair {
-  a: Member;
-  b: Member;
-  distance: number;
-  scoresA: { option: string; score: number | null }[];
-  scoresB: { option: string; score: number | null }[];
-}
-
-export interface EVRow {
-  optionId: string;
-  name: string;
-  probability: number | null; // mean %, null if not entered
-  payoff: number | null; // mean, null if not entered
-  ev: number | null;
-  missing: string[];
+export interface LeaderResult {
+  leader: Person;
+  picks: Practice[];
+  confidence: number | null;
+  namedTop: boolean; // picked the #1 practice
+  inTopTwo: number; // how many picks are in the real top two
 }
 
 export interface Analysis {
-  cells: CellStat[];
-  totals: OptionTotal[];
-  teamMean: number | null;
-  ranked: OptionTotal[]; // only options with a total, best first
-  disagreement: CriterionDisagreement[]; // ranked by share desc
-  totalDisagreement: number;
-  agreedCount: number;
-  furthestApart: MemberPair | null; // on the top-disagreement criterion
-  ev: EVRow[] | null; // null unless condition is RISK
-  missingScores: { member: string; count: number }[];
+  stats: PracticeStat[]; // in entered order
+  ranked: PracticeStat[]; // scored practices, highest share first
+  totalClash: number;
+  top: PracticeStat | null;
+  furthest: FurthestPair | null; // on the top practice
+  leaders: LeaderResult[];
+  meanConfidence: number | null;
+  mostPicked: Practice[]; // the practice(s) leaders picked most
 }
-
-export const score = (s: QuorumState, m: string, o: string, c: string): number | null => {
-  const v = s.scores[m]?.[o]?.[c];
-  return typeof v === "number" ? v : null;
-};
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
-export function cellStats(s: QuorumState): CellStat[] {
-  const out: CellStat[] = [];
-  for (const o of s.options)
-    for (const c of s.criteria) {
-      const vals: number[] = [];
-      const missing: string[] = [];
-      for (const m of s.members) {
-        const v = score(s, m.id, o.id, c.id);
-        if (v === null) missing.push(m.name);
-        else vals.push(v);
-      }
-      out.push({
-        optionId: o.id,
-        criterionId: c.id,
-        mean: mean(vals),
-        spread: vals.length >= 2 ? Math.max(...vals) - Math.min(...vals) : null,
-        scorers: vals.length,
-        missing,
-      });
-    }
-  return out;
-}
+export const leaders = (s: QuorumState) => s.people.filter((p) => p.role === "LEADER");
 
-export function cellOf(cells: CellStat[], o: string, c: string) {
-  return cells.find((x) => x.optionId === o && x.criterionId === c)!;
-}
-
-export function optionTotals(s: QuorumState, cells: CellStat[]): OptionTotal[] {
-  const totals = s.options.map((o) => {
-    let total = 0;
-    let missingCells = 0;
-    for (const c of s.criteria) {
-      const cell = cellOf(cells, o.id, c.id);
-      // Rule 4: a cell anyone has not scored makes the total "not scored" - never 0, never the average.
-      if (cell.mean === null || cell.missing.length > 0) missingCells++;
-      else total += (cell.mean * c.weight) / 100;
-    }
-    return { optionId: o.id, name: o.name, total: missingCells ? null : total, vsTeamMean: null as number | null, missingCells };
+export function personComplete(s: QuorumState, personId: string) {
+  return s.practices.every((pr) => {
+    const r = s.ratings[personId]?.[pr.id];
+    return typeof r?.how === "number" && typeof r?.matters === "number" && !!r?.evidence;
   });
-  const scored = totals.filter((t) => t.total !== null).map((t) => t.total as number);
-  const teamMean = scored.length ? scored.reduce((a, b) => a + b, 0) / scored.length : null;
-  return totals.map((t) => ({ ...t, vsTeamMean: t.total !== null && teamMean !== null ? t.total - teamMean : null }));
 }
 
-export function disagreementByCriterion(s: QuorumState, cells: CellStat[]) {
-  const rows = s.criteria.map((c) => {
-    const spreads = s.options.map((o) => cellOf(cells, o.id, c.id).spread ?? 0);
-    const spreadSum = spreads.reduce((a, b) => a + b, 0);
-    const maxSpread = Math.max(0, ...spreads);
-    return { criterionId: c.id, name: c.name, weight: c.weight, spreadSum, maxSpread, share: 0, agreed: maxSpread <= AGREEMENT_MAX_SPREAD };
+export function practiceStats(s: QuorumState): PracticeStat[] {
+  const stats = s.practices.map((pr) => {
+    const a: number[] = [];
+    const b: number[] = [];
+    const imp: number[] = [];
+    const evidence: Record<Evidence, number> = { CERTAINTY: 0, RISK: 0, UNCERTAINTY: 0 };
+    const missing: string[] = [];
+    for (const p of s.people) {
+      const r = s.ratings[p.id]?.[pr.id];
+      if (typeof r?.how === "number") (p.side === "A" ? a : b).push(r.how);
+      if (typeof r?.matters === "number") imp.push(r.matters);
+      if (r?.evidence) evidence[r.evidence]++;
+      if (typeof r?.how !== "number" || typeof r?.matters !== "number" || !r?.evidence) missing.push(p.name);
+    }
+    const meanA = mean(a);
+    const meanB = mean(b);
+    // Rule 4: one missing rating makes the practice "not scored" - never 0, never the average.
+    const complete = missing.length === 0 && meanA !== null && meanB !== null;
+    const gap = complete ? Math.abs((meanA as number) - (meanB as number)) : null;
+    const importance = complete ? mean(imp) : null;
+    const raters = evidence.CERTAINTY + evidence.RISK + evidence.UNCERTAINTY;
+    const pctOf = (n: number) => (raters ? (n / raters) * 100 : 0);
+    const uncertainPct = pctOf(evidence.UNCERTAINTY);
+    const observedTag =
+      pctOf(evidence.RISK) >= T.UNCERTAIN_MAJORITY && evidence.RISK >= evidence.CERTAINTY
+        ? "RISK"
+        : pctOf(evidence.CERTAINTY) >= T.UNCERTAIN_MAJORITY
+        ? "CERTAINTY"
+        : null;
+    return {
+      practice: pr,
+      meanA,
+      meanB,
+      gap,
+      importance,
+      weightedClash: gap !== null && importance !== null ? gap * importance : null,
+      share: null as number | null,
+      evidence,
+      evidenceRaters: raters,
+      uncertainPct,
+      observedTag: observedTag as PracticeStat["observedTag"],
+      uncertainFlag: raters > 0 && uncertainPct >= T.UNCERTAIN_MAJORITY,
+      missing,
+    };
   });
-  const total = rows.reduce((a, r) => a + r.spreadSum, 0);
-  for (const r of rows) r.share = total ? (r.spreadSum / total) * 100 : 0;
-  rows.sort((a, b) => b.share - a.share || b.weight - a.weight);
-  return { rows, total };
+  const total = stats.reduce((acc, x) => acc + (x.weightedClash ?? 0), 0);
+  for (const x of stats) if (x.weightedClash !== null) x.share = total > 0 ? (x.weightedClash / total) * 100 : 0;
+  return stats;
 }
 
-/** The two members whose scores on one criterion differ most (sum of absolute gaps across options). */
-export function furthestApartOn(s: QuorumState, criterion: Criterion): MemberPair | null {
-  let best: MemberPair | null = null;
-  for (let i = 0; i < s.members.length; i++)
-    for (let j = i + 1; j < s.members.length; j++) {
-      const a = s.members[i];
-      const b = s.members[j];
-      let d = 0;
-      for (const o of s.options) {
-        const x = score(s, a.id, o.id, criterion.id);
-        const y = score(s, b.id, o.id, criterion.id);
-        if (x !== null && y !== null) d += Math.abs(x - y);
-      }
-      if (!best || d > best.distance) {
-        best = {
-          a,
-          b,
-          distance: d,
-          scoresA: s.options.map((o) => ({ option: o.name, score: score(s, a.id, o.id, criterion.id) })),
-          scoresB: s.options.map((o) => ({ option: o.name, score: score(s, b.id, o.id, criterion.id) })),
-        };
-      }
+/** The two people (from different companies) whose 'how it works here' scores differ most on one practice. */
+export function furthestApart(s: QuorumState, practiceId: string): FurthestPair | null {
+  let best: FurthestPair | null = null;
+  for (const a of s.people.filter((p) => p.side === "A"))
+    for (const b of s.people.filter((p) => p.side === "B")) {
+      const x = s.ratings[a.id]?.[practiceId]?.how;
+      const y = s.ratings[b.id]?.[practiceId]?.how;
+      if (typeof x !== "number" || typeof y !== "number") continue;
+      if (!best || Math.abs(x - y) > Math.abs(best.scoreA - best.scoreB)) best = { a, b, scoreA: x, scoreB: y };
     }
   return best;
 }
 
-export function expectedValues(s: QuorumState): EVRow[] | null {
-  if (s.condition !== "RISK") return null;
-  return s.options.map((o: Option) => {
-    const ps: number[] = [];
-    const pays: number[] = [];
-    const missing: string[] = [];
-    for (const m of s.members) {
-      const r = s.risk[m.id]?.[o.id];
-      const okP = typeof r?.probability === "number";
-      const okV = typeof r?.payoff === "number";
-      if (okP) ps.push(r!.probability!);
-      if (okV) pays.push(r!.payoff!);
-      if (!okP || !okV) missing.push(m.name);
-    }
-    const p = missing.length ? null : mean(ps);
-    const v = missing.length ? null : mean(pays);
-    return { optionId: o.id, name: o.name, probability: p, payoff: v, ev: p !== null && v !== null ? (p / 100) * v : null, missing };
-  });
-}
-
-export function missingScoresByMember(s: QuorumState) {
-  const need = s.options.length * s.criteria.length;
-  return s.members
-    .map((m) => {
-      let have = 0;
-      for (const o of s.options) for (const c of s.criteria) if (score(s, m.id, o.id, c.id) !== null) have++;
-      return { member: m.name, count: need - have };
-    })
-    .filter((x) => x.count > 0);
-}
-
-export function memberHasScoredAll(s: QuorumState, memberId: string, condition?: Condition) {
-  for (const o of s.options) {
-    for (const c of s.criteria) if (score(s, memberId, o.id, c.id) === null) return false;
-    if (condition === "RISK") {
-      const r = s.risk[memberId]?.[o.id];
-      if (typeof r?.probability !== "number" || typeof r?.payoff !== "number") return false;
-    }
-  }
-  return true;
-}
-
 export function analyse(s: QuorumState): Analysis {
-  const cells = cellStats(s);
-  const totals = optionTotals(s, cells);
-  const scored = totals.filter((t) => t.total !== null);
-  const teamMean = scored.length ? scored.reduce((a, t) => a + (t.total as number), 0) / scored.length : null;
-  const ranked = [...scored].sort((a, b) => (b.total as number) - (a.total as number));
-  const { rows, total } = disagreementByCriterion(s, cells);
-  const topCrit = rows.length && total > 0 ? s.criteria.find((c) => c.id === rows[0].criterionId)! : null;
+  const stats = practiceStats(s);
+  const ranked = stats.filter((x) => x.share !== null).sort((x, y) => (y.share as number) - (x.share as number));
+  const totalClash = stats.reduce((acc, x) => acc + (x.weightedClash ?? 0), 0);
+  const top = ranked.length && totalClash > 0 ? ranked[0] : null;
+  const topTwo = ranked.slice(0, 2).map((x) => x.practice.id);
+
+  const ls = leaders(s).map((l) => {
+    const pred = s.predictions[l.id];
+    const picks = (pred?.lockedAt ? pred.practiceIds : [])
+      .map((id) => s.practices.find((p) => p.id === id))
+      .filter(Boolean) as Practice[];
+    return {
+      leader: l,
+      picks,
+      confidence: pred?.lockedAt && typeof pred.confidence === "number" ? pred.confidence : null,
+      namedTop: !!top && picks.some((p) => p.id === top.practice.id),
+      inTopTwo: picks.filter((p) => topTwo.includes(p.id)).length,
+    };
+  });
+  const counts = new Map<string, number>();
+  for (const l of ls) for (const p of l.picks) counts.set(p.id, (counts.get(p.id) ?? 0) + 1);
+  const maxCount = Math.max(0, ...counts.values());
+  const mostPicked = s.practices.filter((p) => maxCount > 0 && counts.get(p.id) === maxCount);
+
   return {
-    cells,
-    totals,
-    teamMean,
+    stats,
     ranked,
-    disagreement: rows,
-    totalDisagreement: total,
-    agreedCount: rows.filter((r) => r.agreed).length,
-    furthestApart: topCrit ? furthestApartOn(s, topCrit) : null,
-    ev: expectedValues(s),
-    missingScores: missingScoresByMember(s),
+    totalClash,
+    top,
+    furthest: top ? furthestApart(s, top.practice.id) : null,
+    leaders: ls,
+    meanConfidence: mean(ls.map((l) => l.confidence).filter((c): c is number => c !== null)),
+    mostPicked,
   };
 }
 
-/** Relative margin of a over b, in %. */
-export const relativeMargin = (a: number, b: number) => (b > 0 ? ((a - b) / b) * 100 : Infinity);
+export const fmt1 = (n: number | null) => (n === null ? "not scored" : n.toFixed(1));

@@ -1,66 +1,54 @@
 // Shared types. No UI imports here.
 
-export type DecisionType = "PROGRAMMED" | "NONPROGRAMMED";
-export type Condition = "CERTAINTY" | "RISK" | "UNCERTAINTY";
-export type LensId = "structural" | "human" | "political" | "symbolic";
+export type Side = "A" | "B";
+export type Role = "LEADER" | "STAFF";
+export type Evidence = "CERTAINTY" | "RISK" | "UNCERTAINTY";
 
-export interface Member {
+export interface Person {
   id: string;
   name: string;
-  country: string;
-  timezone: string; // IANA, e.g. "Europe/Vilnius"
+  side: Side;
+  role: Role;
 }
 
-export interface Option {
+export interface Practice {
   id: string;
   name: string;
-  description: string;
+  low: string; // anchor for 1
+  high: string; // anchor for 5
+  test?: string; // a cheap way to observe this practice (used by R3)
 }
 
-export interface Criterion {
-  id: string;
-  name: string;
-  weight: number; // percent, all criteria total exactly 100
+/** One person's answer on one practice. A missing field means "not scored", never 0. */
+export interface Rating {
+  how?: number; // 1..5, how it works here today
+  matters?: number; // 1..5, how much this matters
+  evidence?: Evidence;
 }
 
-/** memberId -> optionId -> criterionId -> score 1..5. A missing key means "not scored". */
-export type Scores = Record<string, Record<string, Record<string, number>>>;
+/** personId -> practiceId -> rating */
+export type Ratings = Record<string, Record<string, Rating>>;
 
-/** Under RISK only. memberId -> optionId -> estimate. Missing means "not entered". */
-export interface RiskEstimate {
-  probability?: number; // 0..100
-  payoff?: number;
-}
-export type RiskInputs = Record<string, Record<string, RiskEstimate>>;
-
-export interface ProgrammedRecord {
-  rule: string;
-  owner: string;
-  finishedAt?: string;
+export interface Prediction {
+  practiceIds: string[]; // exactly two
+  confidence?: number; // 1..5
+  lockedAt?: string; // ISO; set on submit, never editable after
 }
 
 export interface QuorumState {
-  v: 1;
+  v: 2;
   step: 0 | 1 | 2 | 3 | 4 | 5;
-  decisionType?: DecisionType;
-  programmed: ProgrammedRecord;
-  question: string;
-  condition?: Condition;
-  deadlineUtc?: string; // ISO string in UTC
-  members: Member[];
-  devilsAdvocateId?: string;
-  lenses: Record<LensId, string>;
-  options: Option[];
-  criteria: Criterion[];
-  criteriaLocked: boolean;
-  scores: Scores;
-  risk: RiskInputs;
-  submitted: string[]; // member ids who pressed "pass to next"
-  scoringIndex: number;
+  companyA: string;
+  companyB: string;
+  people: Person[];
+  practices: Practice[];
+  predictions: Record<string, Prediction>; // leaderId -> prediction
+  ratings: Ratings;
+  submitted: string[]; // people who pressed "pass to next"
   revealed: boolean;
-  daCase: string;
-  daSubmitted: boolean;
-  escalationTrigger: string;
-  acks: Record<string, string>; // memberId -> ISO timestamp
-  sample?: { variant: "R1" | "R4" };
+  revisitTrigger: string;
+  acks: Record<string, string>; // personId -> ISO timestamp
+  sample?: { variant: SampleVariant };
 }
+
+export type SampleVariant = "R4" | "R3" | "R2";
