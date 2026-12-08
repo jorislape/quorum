@@ -36,7 +36,7 @@ export default function Screen4({ s, f, update }: Props) {
       <Reveal>
         <Predictions s={s} f={f} />
       </Reveal>
-      {f.rule !== "R3" && (
+      {f.rule !== "R3" && f.analysis.top && (
         <Reveal>
           <Inspect s={s} f={f} />
         </Reveal>
@@ -72,7 +72,7 @@ function TheReveal({ f }: { f: Finding }) {
   return (
     <section className="border-t-4 border-ink bg-panel p-4 sm:p-6">
       <Kicker text={f.kicker} />
-      <h2 className="display mt-3 text-[34px] sm:text-[44px]">{c?.headline ?? "The two companies scored every practice the same."}</h2>
+      <h2 className="display mt-3 text-[34px] sm:text-[44px]">{c?.headline ?? f.headline}</h2>
       {c?.sides && top && (
         <>
           <div className="mt-6 grid grid-cols-2 gap-4">

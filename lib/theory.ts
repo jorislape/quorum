@@ -153,6 +153,15 @@ export const PILOT_TITLES: Record<string, string> = {
   info: "Pilot one shared folder",
 };
 export const GENERIC_PILOT_TITLE = (short: string) => `Pilot one shared way of handling ${short}`;
+export const NO_GAP = {
+  title: "No differences detected",
+  headline: "No differences detected in the scores.",
+  reason: "Both companies scored every practice the same, so there is no clash to rank.",
+  pilotTitle: "Check again after the first joint project",
+  action: "Keep both ways of working for now. After the first mixed team has worked together for four weeks, re-run Quorum to see if differences appear in practice.",
+  doNotIntegrate: "Do not treat equal scores as proof the cultures match: do not announce a full integration date until the re-run.",
+  kicker: "Biggest gap: none detected",
+} as const;
 export const SPREAD_PILOT_TITLE = "Pilot one mixed team first";
 export const EXPERIMENT_TITLE = "Run one cheap experiment first";
 export const SPREAD_PILOT =

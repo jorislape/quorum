@@ -102,7 +102,9 @@ export default function Screen5({ s, f, update }: Props) {
         <p className="mt-2 display text-3xl leading-tight">{f.headline}</p>
         <p className="mt-2 text-lg">{f.reason}</p>
         <dl className="mt-4">
-          {c ? (
+          {!f.analysis.top && f.rule === "R2" ? (
+            <Row k="Clash map">No differences detected in the scores.</Row>
+          ) : c ? (
             <Row k="Clash map">
               <b>{c.headline}</b>
               {c.sides?.map((x) => (

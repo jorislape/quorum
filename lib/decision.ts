@@ -7,6 +7,7 @@ import {
   EVIDENCE,
   EXPERIMENT_DAYS,
   EXPERIMENT_TITLE,
+  NO_GAP,
   GENERIC_PILOT_TITLE,
   PILOT_TITLES,
   SPREAD_PILOT_TITLE,
@@ -166,6 +167,8 @@ export function decide(s: QuorumState, now = new Date()): Finding {
       ? "Biggest gap: not measured yet"
       : f.rule === "R3"
       ? "Biggest gap: not ranked - mostly assumed"
+      : !f.analysis.top
+      ? NO_GAP.kicker
       : f.rule === "R2" || !first.length
       ? "No single biggest gap"
       : `Biggest gap: ${listAnd(first)}`;
@@ -313,6 +316,23 @@ function decideCore(s: QuorumState, now: Date): Omit<Finding, "kicker"> {
       verdict,
       next: { title: pilotTitle(top.practice), action: top.practice.pilot ?? GENERIC_PILOT(top.practice.name), review: pilotReview },
       doNotIntegrate: `Do not merge teams that depend on ${sh}, or announce a common process for it, until both sides agree how it will work.`,
+    };
+  }
+
+  // R2 with no gap at all: report it plainly, never a ranked list of 0% differences.
+  if (!top) {
+    trace.push({ code: "R2", matched: true, because: "Total weighted gap is 0: both companies scored every practice the same" });
+    return {
+      ...base,
+      rule: "R2",
+      title: NO_GAP.title,
+      headline: NO_GAP.headline,
+      reason: NO_GAP.reason,
+      details: [],
+      clash: null,
+      verdict: { withheld: false, text: predictionVerdict(a, s) },
+      next: { title: NO_GAP.pilotTitle, action: NO_GAP.action, review: `Re-run Quorum on ${dayFromNow(28, now)} (after four weeks), or sooner if two people from either side resign.` },
+      doNotIntegrate: NO_GAP.doNotIntegrate,
     };
   }
 
