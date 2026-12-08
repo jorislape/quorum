@@ -4,7 +4,9 @@
 
 After a merger, two ways of working collide. Leaders decide quickly and confidently, and find out what the cultures clash on only later. Quorum helps a company find out early, with evidence, where two cultures will clash - before it costs too much.
 
-**Live link:** _add the Vercel URL here_
+**Live link:** https://quorum-beta-five.vercel.app
+
+**Repository:** https://github.com/jorislape/quorum
 
 | Field | |
 |---|---|

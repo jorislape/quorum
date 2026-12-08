@@ -14,7 +14,7 @@ import Screen4 from "./Screen4";
 import Screen5 from "./Screen5";
 import { Button } from "./ui";
 
-const STEPS = ["Set up", "Leaders predict", "Everyone scores", "The read", "Record"] as const;
+const STEPS = ["Set up", "Predict", "Score", "Read", "Record"] as const;
 
 export default function QuorumApp() {
   const [s, setS] = useState<QuorumState>(emptyState);
@@ -113,8 +113,8 @@ export default function QuorumApp() {
             </span>
           )}
         </div>
-        <nav className="mx-auto max-w-4xl overflow-x-auto px-2 pb-2" aria-label="Steps">
-          <ol className="flex min-w-max gap-1">
+        <nav className="mx-auto max-w-4xl overflow-x-auto px-1 pb-2 sm:px-2" aria-label="Steps">
+          <ol className="flex min-w-max gap-0.5 sm:gap-1">
             {STEPS.map((name, i) => {
               const n = (i + 1) as 1 | 2 | 3 | 4 | 5;
               const on = s.step === n;
@@ -124,7 +124,7 @@ export default function QuorumApp() {
                   <button
                     disabled={!ok}
                     onClick={() => update({ step: n })}
-                    className={`min-h-10 rounded-md px-3 text-sm font-semibold ${
+                    className={`min-h-10 rounded-md px-1.5 text-[13px] font-semibold sm:px-3 sm:text-sm ${
                       on ? "bg-panel2 text-accent" : ok ? "text-mute hover:text-ink" : "text-dim/60"
                     }`}
                   >
