@@ -14,6 +14,7 @@ import Screen3 from "./Screen3";
 import Screen4 from "./Screen4";
 import Screen5 from "./Screen5";
 import { Button } from "./ui";
+import { MotionConfig } from "motion/react";
 
 const STEPS = ["Set up", "Predict", "Score", "Read", "Record"] as const;
 
@@ -102,6 +103,7 @@ export default function QuorumApp() {
   const showChip = !!(s.companyA.trim() && s.companyB.trim());
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-dvh">
       <header className="sticky top-0 z-20 border-b border-line bg-bg/95 backdrop-blur">
         <div className="mx-auto flex h-[60px] max-w-4xl items-center justify-between gap-3 px-4">
@@ -182,5 +184,6 @@ export default function QuorumApp() {
         </footer>
       </main>
     </div>
+    </MotionConfig>
   );
 }

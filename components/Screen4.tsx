@@ -13,7 +13,8 @@ import {
   THRESHOLD_LABELS,
 } from "@/lib/theory";
 import type { Evidence, QuorumState, SampleVariant } from "@/lib/types";
-import { ClashBars } from "./charts";
+import { ClashBars, GapDumbbell } from "./charts";
+import { Num, Reveal } from "./motion";
 import { Button, Caption, Card, H2, inputCls } from "./ui";
 
 type Props = {
@@ -31,10 +32,16 @@ export default function Screen4({ s, f, update, onSample }: Props) {
         <FindingCard s={s} f={f} update={update} />
       ) : (
         <>
-          {f.rule === "R3" ? <ExperimentPanel f={f} /> : <ClashMap s={s} f={f} />}
-          <Predictions s={s} f={f} />
-          <EvidencePanel f={f} />
-          <FindingCard s={s} f={f} update={update} />
+          <Reveal>{f.rule === "R3" ? <ExperimentPanel f={f} /> : <ClashMap s={s} f={f} />}</Reveal>
+          <Reveal>
+            <Predictions s={s} f={f} />
+          </Reveal>
+          <Reveal>
+            <EvidencePanel f={f} />
+          </Reveal>
+          <Reveal>
+            <FindingCard s={s} f={f} update={update} />
+          </Reveal>
         </>
       )}
     </div>
@@ -71,12 +78,24 @@ function ClashMap({ s, f }: { s: QuorumState; f: Finding }) {
       {c && (
         <>
           <p className="text-2xl font-bold leading-snug sm:text-3xl">{c.headline}</p>
+          <div className="mt-4 flex items-end gap-4 border-l-4 border-accent pl-4">
+            <p className="text-6xl font-extrabold leading-none text-accent sm:text-7xl">
+              <Num value={Math.round(a.top?.share ?? 0)} suffix="%" />
+            </p>
+            <p className="pb-1 text-sm leading-snug text-mute">
+              of the weighted gap:
+              <br />
+              <span className="font-semibold text-ink">{a.top ? a.top.practice.name.toLowerCase() : "-"}</span>
+            </p>
+          </div>
           {c.sides && (
             <div className="mt-4 grid grid-cols-2 gap-2">
               {c.sides.map((x) => (
-                <div key={x.side} className="rounded-lg bg-panel2 p-3">
+                <div key={x.side} className={`rounded-lg bg-panel2 p-3 ${x.side === "B" ? "border-t-4 border-accent" : "border-t-4 border-ink"}`}>
                   <p className="text-sm font-semibold text-mute">{x.company}</p>
-                  <p className="num text-4xl font-extrabold">{x.mean.toFixed(1)}</p>
+                  <p className="text-4xl font-extrabold">
+                    <Num value={x.mean} decimals={1} />
+                  </p>
                   <p className="text-sm leading-snug">{x.lean}</p>
                 </div>
               ))}
@@ -91,8 +110,15 @@ function ClashMap({ s, f }: { s: QuorumState; f: Finding }) {
           <p className="mt-1 text-lg text-mute">{c.evidencePhrase}</p>
         </>
       )}
-      <p className="mt-5 text-sm font-semibold text-mute">
-        All practices, by share of the weighted gap. A = {names(s).A}, B = {names(s).B}.
+      <p className="mt-6 text-sm font-semibold text-mute">
+        Where each company sits on every practice. White = A ({names(s).A}), amber = B ({names(s).B}). The longer the line, the bigger
+        the difference.
+      </p>
+      <div className="mt-2">
+        <GapDumbbell rows={a.ranked} highlightId={f.rule === "R2" ? undefined : a.top?.practice.id} />
+      </div>
+      <p className="mt-6 text-sm font-semibold text-mute">
+        Share of the weighted gap (difference x importance), by practice.
       </p>
       <div className="mt-2">
         <ClashBars rows={a.ranked} ranked highlightId={f.rule === "R2" ? undefined : a.top?.practice.id} />

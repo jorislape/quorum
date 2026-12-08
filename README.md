@@ -14,14 +14,14 @@ After a merger, two ways of working collide. Leaders decide quickly and confiden
 | Problem area | Post-merger culture integration |
 | User | Leaders and staff from two merging companies, on one shared screen |
 | Problem | Leaders confidently assume where the cultures will clash, integrate on that assumption, and discover the real clash only once it is expensive. |
-| Tools used | Next.js (App Router), TypeScript, Tailwind CSS, Vercel. No database, no auth, no AI calls. |
+| Tools used | Next.js (App Router), TypeScript, Tailwind CSS, Vercel; Geist font, Motion (animation) and NumberFlow (animated numbers). Charts are our own inline SVG - no chart library. No database, no auth, no AI calls. |
 
 ## How it works
 
 1. **Set up the merger** - two company names, 4-8 participants (at least 2 per company, at least 1 leader), 6-8 practices. Limits are defined once in `lib/theory.ts` (`LIMITS`) and checked in `lib/validation.ts`, which gives a specific message, e.g. "Add one more participant from Brenner Software." Every practice has a named 1 and a named 5, so "culture" becomes measurable.
 2. **Leaders predict** - leaders only, one at a time, before anyone scores: the two practices they expect to clash most, and their confidence 1-5. Sealed until the reveal.
 3. **Everyone scores** - one person at a time, hidden from everyone else: how each practice works here today (1-5, both anchors shown), how much it matters (1-5), and the evidence behind the answer (certainty / risk / uncertainty).
-4. **The read** - the clash map (practical headline, both companies' scores with their scale descriptions, share of the weighted gap, what the ratings were based on), the prediction check, the evidence condition, and one finding with an editable next step: an action, an owner and a review date or trigger. Rule codes and thresholds sit in a collapsed "Why this result?" section.
+4. **The read** - the clash map (practical headline, a dumbbell chart of where each company sits on every practice's own 1-5 scale, both companies' scores with their scale descriptions, share of the weighted gap, what the ratings were based on), the prediction check, the evidence condition, and one finding with an editable next step: an action, an owner and a review date or trigger. Rule codes and thresholds sit in a collapsed "Why this result?" section.
 5. **The record** - a one-pager with the same sentences as the read (finding, scores, prediction verdict, evidence, next step, owner, review, what not to integrate yet), acknowledgements per person, a plain-text copy for the group chat under 900 characters, and a share link.
 
 Click **Load sample merger** for the demo: Kodas, a 20-person Lithuanian software company, acquired by Brenner Software, a German firm. Both leaders put "how deadlines are treated" in their top two with confidence 4. Deadlines did rank second, but neither leader predicted that decision approvals would rank first (72% of the weighted gap). Three switches on screen 4 show: clear evidence (a pilot on decision approvals), mostly assumed (ranking withheld, one cheap experiment instead, prediction verdict withheld) and spread out (no single winner).

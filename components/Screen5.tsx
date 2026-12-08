@@ -8,6 +8,7 @@ import { ACK_CAPTION, CHAT_COPY_CAPTION, CHAT_COPY_MAX_CHARS, REVISIT_CAPTION, R
 import type { QuorumState } from "@/lib/types";
 import { browserZone, formatIn } from "./time";
 import { Button, Caption, Card, H2 } from "./ui";
+import { Reveal } from "./motion";
 
 type Props = { s: QuorumState; f: Finding; update: (p: Partial<QuorumState>) => void };
 
@@ -53,6 +54,7 @@ export default function Screen5({ s, f, update }: Props) {
 
   return (
     <div className="space-y-6">
+      <Reveal>
       <Card className="border-accent">
         <p className="text-sm font-bold uppercase tracking-wider text-accent">Culture clash record - {f.title}</p>
         <p className="mt-2 text-mute">
@@ -95,7 +97,9 @@ export default function Screen5({ s, f, update }: Props) {
           Edit the next step on the read
         </Button>
       </Card>
+      </Reveal>
 
+      <Reveal>
       <Card>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <H2>Acknowledged by</H2>
@@ -121,7 +125,9 @@ export default function Screen5({ s, f, update }: Props) {
         </ul>
         <Caption>{ACK_CAPTION}</Caption>
       </Card>
+      </Reveal>
 
+      <Reveal>
       <Card>
         <H2>Copy for the group chat</H2>
         <pre id="chat-copy" className="num whitespace-pre-wrap rounded-lg bg-bg p-3 font-sans text-[15px]">
@@ -135,7 +141,9 @@ export default function Screen5({ s, f, update }: Props) {
         </div>
         <Caption>{CHAT_COPY_CAPTION}</Caption>
       </Card>
+      </Reveal>
 
+      <Reveal>
       <Card>
         <H2>Share link</H2>
         <p className="text-mute">The whole merger lives in the link. Nothing is stored on a server.</p>
@@ -145,6 +153,7 @@ export default function Screen5({ s, f, update }: Props) {
         {link && <p className="mt-3 break-all rounded-lg bg-bg p-3 text-sm text-mute">{link}</p>}
         {copied === "fail" && <p className="mt-2 text-sm text-accent">Copy was blocked by the browser. Select the text above and copy it.</p>}
       </Card>
+      </Reveal>
     </div>
   );
 }

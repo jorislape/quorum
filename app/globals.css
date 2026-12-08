@@ -10,11 +10,14 @@
   --color-dim: #6b7484;
   --color-accent: #f6b73c;
   --color-accentink: #1a1204;
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 html { background: var(--color-bg); color: var(--color-ink); }
 body { font-size: 17px; line-height: 1.5; }
 .num { font-variant-numeric: tabular-nums; }
+.stat { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+h1, h2, .tracking-tight { letter-spacing: -0.02em; }
 input, textarea, select { font-size: 16px; }
 ::selection { background: var(--color-accent); color: var(--color-accentink); }
