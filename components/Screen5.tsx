@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { evidenceText, names, type Finding } from "@/lib/decision";
-import { chatCopy } from "@/lib/record";
-import { fmt1 } from "@/lib/scoring";
+import { names, type Finding } from "@/lib/decision";
+import { chatCopy, nextStep } from "@/lib/record";
 import { encodeState, SHARE_PARAM } from "@/lib/state";
 import { ACK_CAPTION, CHAT_COPY_CAPTION, CHAT_COPY_MAX_CHARS, REVISIT_CAPTION, ROLE_LABEL } from "@/lib/theory";
 import type { QuorumState } from "@/lib/types";
-import { formatIn, browserZone } from "./time";
-import { Button, Caption, Card, Chip, H2 } from "./ui";
+import { browserZone, formatIn } from "./time";
+import { Button, Caption, Card, H2 } from "./ui";
 
 type Props = { s: QuorumState; f: Finding; update: (p: Partial<QuorumState>) => void };
 
@@ -33,11 +32,11 @@ function Row({ k, children }: { k: string; children: React.ReactNode }) {
 export default function Screen5({ s, f, update }: Props) {
   const [copied, setCopied] = useState<"" | "chat" | "link" | "fail">("");
   const [link, setLink] = useState("");
-  const trigger = s.revisitTrigger || f.revisitDefault;
-  const text = chatCopy(s, f, trigger);
+  const text = chatCopy(s, f);
+  const step = nextStep(s, f);
   const ackCount = s.people.filter((p) => s.acks[p.id]).length;
   const n = names(s);
-  const top = f.analysis.top;
+  const c = f.clash;
   const tz = browserZone();
 
   const toggleAck = (id: string) => {
@@ -55,52 +54,46 @@ export default function Screen5({ s, f, update }: Props) {
   return (
     <div className="space-y-6">
       <Card className="border-accent">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-bold uppercase tracking-wider text-accent">Culture clash record</p>
-          <Chip>
-            {f.rule} - {f.ruleName}
-          </Chip>
-        </div>
+        <p className="text-sm font-bold uppercase tracking-wider text-accent">Culture clash record - {f.title}</p>
         <p className="mt-2 text-mute">
           {n.A} and {n.B}
         </p>
         <p className="mt-2 text-3xl font-extrabold leading-tight">{f.headline}</p>
         <p className="mt-2 text-lg">{f.reason}</p>
-        {f.experiment && (
-          <p className="mt-2 rounded-lg bg-panel2 p-3">
-            <b>Experiment:</b> {f.experiment.test} {f.experiment.by}
-          </p>
-        )}
         <dl className="mt-4">
-          <Row k="Clash map">
-            {f.rule === "R3"
-              ? "Not ranked: the largest gap is assumed, not observed."
-              : f.analysis.ranked.slice(0, 3).map((x) => (
-                  <span key={x.practice.id} className="num block">
-                    {x.practice.name}: {Math.round(x.share as number)}%
-                  </span>
-                ))}
-          </Row>
-          {top && (
-            <Row k={f.rule === "R3" ? "Largest gap (assumed)" : "Top practice, both sides"}>
-              <span className="num">
-                {top.practice.name}: {n.A} {fmt1(top.meanA)} {"->"} {n.B} {fmt1(top.meanB)}
-              </span>
-              <span className="block text-sm text-mute">
-                1 = {top.practice.low}. 5 = {top.practice.high}.
-              </span>
+          {c ? (
+            <Row k="Clash map">
+              <b>{c.headline}</b>
+              {c.sides?.map((x) => (
+                <span key={x.side} className="num block">
+                  {x.company}: {x.mean.toFixed(1)}, {x.lean}.
+                </span>
+              ))}
+              <span className="num block">{c.shareLine}</span>
             </Row>
+          ) : (
+            f.experiment && (
+              <Row k="Ranking withheld - hypothesis">
+                {f.experiment.hypothesis}
+                <span className="block text-sm text-mute">{f.experiment.success}</span>
+              </Row>
+            )
           )}
-          <Row k="Leader prediction">{f.verdict}</Row>
-          <Row k="Evidence condition">{top ? evidenceText(top) : "not assessed"}</Row>
+          <Row k="Leader predictions">{f.verdict.text}</Row>
+          {c && <Row k="Evidence condition">{c.evidencePhrase}</Row>}
+          <Row k={f.rule === "R3" ? "Next step: the experiment" : "Next step: a pilot"}>
+            <b>{step.action}</b>
+            <span className="block">Owner: {step.owner}.</span>
+            <span className="block">Review: {step.review}</span>
+            <span className="block text-sm text-mute">{REVISIT_CAPTION}</span>
+          </Row>
           <Row k="What will NOT be integrated yet">
             <b>{f.doNotIntegrate}</b>
           </Row>
-          <Row k="Revisit trigger">
-            <b>{trigger}</b>
-            <span className="block text-sm text-mute">{REVISIT_CAPTION}</span>
-          </Row>
         </dl>
+        <Button variant="ghost" className="mt-2 px-0 text-sm" onClick={() => update({ step: 4 })}>
+          Edit the next step on the read
+        </Button>
       </Card>
 
       <Card>
@@ -131,14 +124,14 @@ export default function Screen5({ s, f, update }: Props) {
 
       <Card>
         <H2>Copy for the group chat</H2>
-        <pre className="num whitespace-pre-wrap rounded-lg bg-bg p-3 font-sans text-[15px]">{text}</pre>
+        <pre id="chat-copy" className="num whitespace-pre-wrap rounded-lg bg-bg p-3 font-sans text-[15px]">
+          {text}
+        </pre>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <span className="num text-sm text-mute">
             {text.length} / {CHAT_COPY_MAX_CHARS} characters
           </span>
-          <Button onClick={async () => setCopied((await copy(text)) ? "chat" : "fail")}>
-            {copied === "chat" ? "Copied" : "Copy for the group chat"}
-          </Button>
+          <Button onClick={async () => setCopied((await copy(text)) ? "chat" : "fail")}>{copied === "chat" ? "Copied" : "Copy for the group chat"}</Button>
         </div>
         <Caption>{CHAT_COPY_CAPTION}</Caption>
       </Card>

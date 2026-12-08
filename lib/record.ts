@@ -1,34 +1,53 @@
 // Plain-text record for the group chat. Short lines, one fact each, no tables, no idioms.
+// Every sentence here is the same string the screens show (from decide()), so chat and screen match.
 
-import { evidenceText, names, type Finding } from "./decision";
-import { fmt1 } from "./scoring";
+import { names, type Finding } from "./decision";
 import { CHAT_COPY_MAX_CHARS } from "./theory";
 import type { QuorumState } from "./types";
 
-export function chatCopy(s: QuorumState, f: Finding, trigger: string): string {
-  const n = names(s);
-  const top = f.analysis.top;
-  const required = [
-    "CULTURE CLASH RECORD (Quorum)",
-    `Merger: ${n.A} and ${n.B}.`,
-    `Finding: ${f.headline}`,
-    `Rule: ${f.rule} ${f.ruleName.toLowerCase()}.`,
-    `Do NOT integrate yet: ${f.doNotIntegrate.replace(/^Do not /, "")}`,
-    `Revisit: ${trigger}`,
-  ];
-  const optional: string[] = [];
-  if (f.experiment) optional.push(`Test: ${f.experiment.test}`, f.experiment.by);
-  if (top && f.rule !== "R3" && f.rule !== "R0") {
-    optional.push(`Top practice: ${top.practice.name}.`, `${n.A}: ${fmt1(top.meanA)} of 5. ${n.B}: ${fmt1(top.meanB)} of 5.`);
-    optional.push(`Scale: 1 = ${top.practice.low}. 5 = ${top.practice.high}.`);
-  }
-  if (top && f.rule !== "R0") optional.push(`Evidence: ${evidenceText(top)}.`);
-  optional.push(`Leaders: ${f.verdict}`, "Please open the record and confirm you read it.");
+export function nextStep(s: QuorumState, f: Finding) {
+  const owner = s.people.find((p) => p.id === s.nextOwnerId);
+  return {
+    action: s.nextAction || f.next.action,
+    owner: owner ? owner.name : "not chosen yet",
+    review: s.revisitTrigger || f.next.review,
+  };
+}
 
-  let text = required.slice(0, 4).join("\n");
-  const tail = required.slice(4).join("\n");
-  for (const line of optional)
-    if ((text + "\n" + line + "\n" + tail).length <= CHAT_COPY_MAX_CHARS) text += "\n" + line;
-  text += "\n" + tail;
+export function chatCopy(s: QuorumState, f: Finding): string {
+  const n = names(s);
+  const step = nextStep(s, f);
+  const c = f.clash;
+  // [line, priority] - lower priority numbers are dropped first if the text runs over the limit
+  const lines: [string, number][] = [
+    ["Quorum record", 9],
+    [`Merger: ${n.A} and ${n.B}.`, 9],
+    [`Finding: ${f.headline}`, 9],
+  ];
+  if (c) {
+    lines.push([c.headline, 3]);
+    if (c.sides && c.scale)
+      lines.push([`Scores: ${c.sides.map((x) => `${x.company} ${x.mean.toFixed(1)}`).join(", ")} (1 = ${c.scale.low}, 5 = ${c.scale.high}).`, 7]);
+    // Same facts as the screen's share and evidence lines, in their shortest form.
+    lines.push([`Share: ${c.shareShort}`, 6], [`Ratings: ${c.evidenceShort}`, 6]);
+  }
+  if (f.experiment) lines.push([`Hypothesis: ${f.experiment.hypothesis}`, 4]);
+  lines.push(
+    [`Leaders: ${f.verdict.text}`, 7],
+    [`Next step: ${step.action}`, 9],
+    [`Owner: ${step.owner}.`, 9],
+    [step.review, 9],
+    [f.doNotIntegrate, 9],
+    ["Please open the record and confirm you read it.", 1]
+  );
+  // Drop the least important line, one at a time, until the text fits.
+  let keep = lines;
+  while (keep.map((l) => l[0]).join("\n").length > CHAT_COPY_MAX_CHARS) {
+    const lowest = Math.min(...keep.map((l) => l[1]));
+    if (lowest >= 9) break;
+    const i = keep.map((l) => l[1]).lastIndexOf(lowest);
+    keep = keep.filter((_, j) => j !== i);
+  }
+  const text = keep.map((l) => l[0]).join("\n");
   return text.length > CHAT_COPY_MAX_CHARS ? text.slice(0, CHAT_COPY_MAX_CHARS - 3) + "..." : text;
 }

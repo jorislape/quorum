@@ -1,32 +1,19 @@
 "use client";
 
 import { uid } from "@/lib/state";
-import { ANCHOR_CAPTION, LIMITS, ROLE_LABEL, SIDE_LABEL, T, THRESHOLD_LABELS } from "@/lib/theory";
+import { ANCHOR_CAPTION, LIMITS, LIMITS_SENTENCE, ROLE_LABEL, SIDE_LABEL } from "@/lib/theory";
+import { setupIssues } from "@/lib/validation";
 import type { Person, Practice, QuorumState, Role, Side } from "@/lib/types";
 import { Blocked, Button, Caption, Card, Field, H2, inputCls } from "./ui";
 
 type Props = { s: QuorumState; update: (p: Partial<QuorumState>) => void };
-
-export function setupBlockers(s: QuorumState): string[] {
-  const out: string[] = [];
-  if (!s.companyA.trim() || !s.companyB.trim()) out.push("Name both companies");
-  if (s.people.length < LIMITS.MIN_PEOPLE || s.people.some((p) => !p.name.trim()))
-    out.push(`Name ${LIMITS.MIN_PEOPLE}-${LIMITS.MAX_PEOPLE} people`);
-  for (const side of ["A", "B"] as Side[])
-    if (s.people.filter((p) => p.side === side).length < T.MIN_PER_SIDE)
-      out.push(`At least ${T.MIN_PER_SIDE} people from ${s[side === "A" ? "companyA" : "companyB"] || SIDE_LABEL[side]}`);
-  if (!s.people.some((p) => p.role === "LEADER")) out.push("Mark at least one leader");
-  if (s.practices.length < LIMITS.MIN_PRACTICE_LIST || s.practices.some((p) => !p.name.trim() || !p.low.trim() || !p.high.trim()))
-    out.push(`${LIMITS.MIN_PRACTICE_LIST}-${LIMITS.MAX_PRACTICE_LIST} practices, each with a name and both anchors`);
-  return out;
-}
 
 export default function Screen1({ s, update }: Props) {
   const locked = Object.values(s.predictions).some((p) => p.lockedAt) || s.submitted.length > 0;
   const setPerson = (id: string, x: Partial<Person>) => update({ people: s.people.map((p) => (p.id === id ? { ...p, ...x } : p)) });
   const setPractice = (id: string, x: Partial<Practice>) =>
     update({ practices: s.practices.map((p) => (p.id === id ? { ...p, ...x } : p)) });
-  const blockers = setupBlockers(s);
+  const blockers = setupIssues(s);
 
   return (
     <div className="space-y-6">
@@ -50,7 +37,7 @@ export default function Screen1({ s, update }: Props) {
       <Card>
         <H2>People</H2>
         <p className="-mt-1 mb-3 text-mute">
-          {LIMITS.MIN_PEOPLE}-{LIMITS.MAX_PEOPLE} people. {THRESHOLD_LABELS.MIN_PER_SIDE}. At least one leader.
+          {LIMITS_SENTENCE}
         </p>
         <div className="space-y-3">
           {s.people.map((p, i) => (
@@ -65,7 +52,7 @@ export default function Screen1({ s, update }: Props) {
                 <option value="STAFF">{ROLE_LABEL.STAFF}</option>
               </select>
               {!locked && (
-                <Button variant="ghost" className="col-span-2 sm:col-span-1" disabled={s.people.length <= LIMITS.MIN_PEOPLE} onClick={() => update({ people: s.people.filter((x) => x.id !== p.id) })}>
+                <Button variant="ghost" className="col-span-2 sm:col-span-1" disabled={s.people.length <= 1} onClick={() => update({ people: s.people.filter((x) => x.id !== p.id) })}>
                   Remove
                 </Button>
               )}
@@ -92,7 +79,7 @@ export default function Screen1({ s, update }: Props) {
         <div className="space-y-3">
           {s.practices.map((p, i) => (
             <div key={p.id} className="space-y-2 rounded-lg bg-panel2 p-3">
-              <input className={`${inputCls} font-semibold`} disabled={locked} placeholder={`Practice ${i + 1}`} value={p.name} onChange={(e) => setPractice(p.id, { name: e.target.value })} />
+              <input className={`${inputCls} font-semibold`} disabled={locked} placeholder={`Practice ${i + 1}`} value={p.name} onChange={(e) => setPractice(p.id, { name: e.target.value, short: undefined, pilot: undefined, test: undefined })} />
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="flex items-center gap-2">
                   <span className="num w-8 shrink-0 text-center text-lg font-extrabold text-accent">1 =</span>
@@ -104,7 +91,7 @@ export default function Screen1({ s, update }: Props) {
                 </label>
               </div>
               {!locked && (
-                <Button variant="ghost" className="px-0" disabled={s.practices.length <= LIMITS.MIN_PRACTICE_LIST} onClick={() => update({ practices: s.practices.filter((x) => x.id !== p.id) })}>
+                <Button variant="ghost" className="px-0" disabled={s.practices.length <= 1} onClick={() => update({ practices: s.practices.filter((x) => x.id !== p.id) })}>
                   Remove practice
                 </Button>
               )}

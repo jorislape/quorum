@@ -17,6 +17,7 @@ export const emptyState = (): QuorumState => ({
   submitted: [],
   revealed: false,
   revisitTrigger: "",
+  nextAction: "",
   acks: {},
 });
 

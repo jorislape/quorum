@@ -1,9 +1,21 @@
 // CHOOSE. Reads the analysis from scoring.ts and applies the rules. First match wins. No UI imports.
 // Order: R0 -> R3 -> R4 -> R1 -> R2 (see ENGINE_ORDER_NOTE in theory.ts).
+// Everything the screens, the record and the chat copy say about the result is built here, once.
 
-import { analyse, fmt1, leaders, personComplete, type Analysis, type PracticeStat } from "./scoring";
-import { DEFAULT_REVISIT, EVIDENCE, GENERIC_TEST, LIMITS, RULES, T, THEORY } from "./theory";
-import type { QuorumState } from "./types";
+import { analyse, fmt1, leaders, personComplete, shortName, type Analysis, type PracticeStat } from "./scoring";
+import {
+  EVIDENCE,
+  EXPERIMENT_DAYS,
+  GENERIC_PILOT,
+  GENERIC_TEST,
+  PILOT_REVIEW_DAYS,
+  RULES,
+  SPREAD_PILOT,
+  T,
+  THEORY,
+} from "./theory";
+import type { QuorumState, Side } from "./types";
+import { companyName, setupIssues, word } from "./validation";
 
 export type RuleCode = keyof typeof RULES;
 
@@ -22,92 +34,125 @@ export interface Experiment {
   success: string;
   by: string;
 }
+export interface SideScore {
+  side: Side;
+  company: string;
+  mean: number;
+  lean: string;
+}
+export interface ClashSummary {
+  headline: string;
+  shareLine: string;
+  shareShort: string;
+  evidencePhrase: string;
+  evidenceShort: string;
+  sides: SideScore[] | null; // null when no single practice is named (R2)
+  scale: { low: string; high: string } | null;
+}
 
 export interface Finding {
   rule: RuleCode;
-  ruleName: string;
+  title: string;
   headline: string;
   reason: string;
   details: string[];
   missing: MissingItem[];
   experiment?: Experiment;
-  theory?: keyof typeof THEORY; // which definition the finding card shows
-  refusedToRank: boolean;
+  clash: ClashSummary | null; // null for R0 and R3: no ranking is shown
+  theory?: keyof typeof THEORY;
+  verdict: { withheld: boolean; text: string };
+  next: { action: string; review: string };
   doNotIntegrate: string;
-  revisitDefault: string;
-  verdict: string; // overconfidence verdict, one sentence
-  evidenceLine: string;
   trace: RuleCheck[];
   analysis: Analysis;
 }
 
 const pct = (n: number) => `${Math.round(n)}%`;
-const conf = (n: number | null) => (n === null ? "?" : Number.isInteger(n) ? String(n) : n.toFixed(1));
-const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function weekFromNow(now = new Date()) {
-  const d = new Date(now.getTime() + 7 * 24 * 3600 * 1000);
+export function dayFromNow(days: number, now = new Date()) {
+  const d = new Date(now.getTime() + days * 24 * 3600 * 1000);
   return new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" }).format(d);
 }
 
 export function names(s: QuorumState) {
-  return { A: s.companyA.trim() || "Company A", B: s.companyB.trim() || "Company B" };
+  return { A: companyName(s, "A"), B: companyName(s, "B") };
 }
 
-export function evidenceText(x: PracticeStat) {
-  const n = x.evidenceRaters;
-  return `${x.evidence.CERTAINTY} of ${n} ${EVIDENCE.CERTAINTY.name.toLowerCase()}, ${x.evidence.RISK} of ${n} ${EVIDENCE.RISK.name.toLowerCase()}, ${x.evidence.UNCERTAINTY} of ${n} ${EVIDENCE.UNCERTAINTY.name.toLowerCase()}`;
+/** "1 cited evidence, 4 estimated from experience, and 1 was unsure" */
+export function evidencePhrase(x: PracticeStat) {
+  const u = x.evidence.UNCERTAINTY;
+  return `${x.evidence.CERTAINTY} ${EVIDENCE.CERTAINTY.did}, ${x.evidence.RISK} ${EVIDENCE.RISK.did}, and ${u} ${u === 1 ? "was unsure" : EVIDENCE.UNCERTAINTY.did}`;
 }
+
+function lean(mean: number, low: string, high: string) {
+  if (mean < 3) return `closer to "${low}"`;
+  if (mean > 3) return `closer to "${high}"`;
+  return "in the middle of the scale";
+}
+
+const listAnd = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 
 /** Everything that blocks a finding, with whose it is. Empty list = ready. */
 export function missingInputs(s: QuorumState): MissingItem[] {
-  const out: MissingItem[] = [];
-  const n = names(s);
-  for (const side of ["A", "B"] as const) {
-    const count = s.people.filter((p) => p.side === side).length;
-    if (count < T.MIN_PER_SIDE)
-      out.push({ what: `Only ${count} people from ${n[side]}; need at least ${T.MIN_PER_SIDE}`, whose: "Facilitator" });
-  }
-  if (!leaders(s).length) out.push({ what: "Nobody is marked as a leader", whose: "Facilitator" });
-  const named = s.practices.filter((p) => p.name.trim()).length;
-  if (named < T.MIN_PRACTICES) out.push({ what: `Only ${named} practices; need at least ${T.MIN_PRACTICES}`, whose: "Facilitator" });
-  for (const l of leaders(s))
-    if (!s.predictions[l.id]?.lockedAt) out.push({ what: "Prediction not filed", whose: l.name });
+  const out: MissingItem[] = setupIssues(s).map((what) => ({ what, whose: "Facilitator" }));
+  for (const l of leaders(s)) if (!s.predictions[l.id]?.lockedAt) out.push({ what: "Prediction not filed", whose: l.name });
   for (const p of s.people) {
     if (personComplete(s, p.id) && s.submitted.includes(p.id)) continue;
     const left = s.practices.filter((pr) => {
       const r = s.ratings[p.id]?.[pr.id];
       return !(typeof r?.how === "number" && typeof r?.matters === "number" && r?.evidence);
     }).length;
-    out.push({
-      what: left ? `${left} of ${s.practices.length} practices not scored` : "Scores not submitted",
-      whose: p.name,
-    });
+    out.push({ what: left ? `${left} of ${s.practices.length} practices not scored` : "Scores not submitted", whose: p.name || "Unnamed participant" });
   }
   return out;
 }
 
-export function verdictFor(rule: RuleCode, a: Analysis): string {
-  const c = conf(a.meanConfidence);
-  const expected = a.mostPicked.map((p) => lc(p.name)).join(" and ") || "nothing";
-  if (rule === "R0") return "Predictions stay sealed until every input is in.";
-  if (rule === "R3")
-    return `Your leaders were ${c} out of 5 confident. Nobody can say yet whether they were right: the largest gap is on a practice most raters are assuming.`;
-  if (rule === "R2")
-    return `Your leaders were ${c} out of 5 confident that one practice would clash most. There is no single clash - the difference is spread across practices. They expected ${expected}.`;
-  const top = lc(a.top!.practice.name);
-  const hits = a.leaders.filter((l) => l.namedTop).length;
-  if (hits === 0)
-    return `Your leaders were ${c} out of 5 confident and named the wrong practice. They expected ${expected}; the real clash is ${top}.`;
-  if (hits === a.leaders.length) return `Your leaders were right: they named ${top}, with confidence ${c} out of 5.`;
-  return `Your leaders were split: ${hits} of ${a.leaders.length} named ${top}, the real clash. Their average confidence was ${c} out of 5.`;
+/** The prediction verdict. Built from the actual ranking, ties included. Shared by screen, record and chat. */
+export function predictionVerdict(a: Analysis, s: QuorumState): string {
+  const L = a.leaders;
+  const n = L.length;
+  if (!n || !a.top) return "No leader predictions to compare.";
+  const short = (id: string) => shortName(s.practices.find((p) => p.id === id)!);
+  const firstText = listAnd(a.firstIds.map(short));
+  const rankVerb = a.firstIds.length > 1 ? "would tie for first" : "would rank first";
+
+  // Sentence 1: the actual top two
+  const common = a.topTwoIds.filter((id) => L.every((l) => l.picks.some((p) => p.practice.id === id)));
+  let s1: string;
+  if (common.length) {
+    const who = n === 1 ? L[0].leader.name : n === 2 ? "Both leaders" : `All ${word(n)} leaders`;
+    s1 = `${who} included ${listAnd(common.map(short))} in ${n === 1 ? "their" : "their"} top two.`;
+  } else if (L.some((l) => l.inTopTwo > 0)) {
+    s1 = L.map((l) => `${l.leader.name} had ${word(l.inTopTwo)} of two picks in the actual top two`).join("; ") + ".";
+  } else {
+    s1 = n === 1 ? `${L[0].leader.name} picked nothing from the actual top two.` : n === 2 ? "Neither leader picked a practice from the actual top two." : "None of the leaders picked a practice from the actual top two.";
+  }
+
+  // Sentence 2: the practice ranked first
+  const hit = L.filter((l) => l.namedTop);
+  let s2: string;
+  if (hit.length === 0) s2 = `${n === 1 ? `${L[0].leader.name} did not predict` : n === 2 ? "Neither predicted" : "None of them predicted"} that ${firstText} ${rankVerb}.`;
+  else if (hit.length === n) s2 = `${n === 1 ? `${L[0].leader.name} predicted` : n === 2 ? "Both predicted" : "All of them predicted"} that ${firstText} ${rankVerb}.`;
+  else
+    s2 = `${listAnd(hit.map((l) => l.leader.name))} predicted that ${firstText} ${rankVerb}; ${listAnd(L.filter((l) => !l.namedTop).map((l) => l.leader.name))} did not.`;
+
+  // Sentence 3: stated confidence
+  const confs = L.map((l) => l.confidence).filter((c): c is number => c !== null);
+  const same = confs.length && confs.every((c) => c === confs[0]);
+  const s3 = !confs.length
+    ? ""
+    : same
+    ? `${n === 1 ? `${L[0].leader.name}'s` : "Their"} stated confidence was ${confs[0]} out of 5.`
+    : `Their average stated confidence was ${(a.meanConfidence as number).toFixed(1)} out of 5.`;
+  return [s1, s2, s3].filter(Boolean).join(" ");
 }
 
 export function decide(s: QuorumState, now = new Date()): Finding {
   const a = analyse(s);
   const n = names(s);
   const trace: RuleCheck[] = [];
-  const base = { analysis: a, trace, missing: [] as MissingItem[], details: [] as string[], refusedToRank: false, revisitDefault: DEFAULT_REVISIT };
+  const base = { analysis: a, trace, missing: [] as MissingItem[], details: [] as string[] };
 
   // R0 NOT READY
   const missing = missingInputs(s);
@@ -116,63 +161,86 @@ export function decide(s: QuorumState, now = new Date()): Finding {
     return {
       ...base,
       rule: "R0",
-      ruleName: RULES.R0.name,
+      title: RULES.R0.title,
       headline: "Not enough evidence to say where these cultures clash.",
       reason: "Quorum shows no clash map, no ranking and no finding until every input is in.",
       missing,
+      clash: null,
+      verdict: { withheld: true, text: "Predictions stay sealed until every input is in." },
+      next: { action: "Fill every missing item listed above, then reveal again.", review: `Re-run this by ${dayFromNow(EXPERIMENT_DAYS, now)}.` },
       doNotIntegrate: "Do not merge any team, standardise any process or announce an integration plan until every missing item above is filled.",
-      revisitDefault: `Re-run this as soon as the missing inputs are filled, at the latest by ${weekFromNow(now)}.`,
-      verdict: verdictFor("R0", a),
-      evidenceLine: "Evidence: not assessed yet.",
-      refusedToRank: true,
     };
 
   const top = a.top;
-  const topName = top ? `'${top.practice.name}'` : "";
-  const means = top ? `${n.A} ${fmt1(top.meanA)} -> ${n.B} ${fmt1(top.meanB)}` : "";
-  const evLine = top ? `Evidence on ${topName}: ${evidenceText(top)}.` : "Evidence: no clash to assess.";
+  const people = s.people.length;
+  const practices = s.practices.length;
+  const evLine = top ? `Ratings for ${shortName(top.practice)}: ${evidencePhrase(top)}.` : "No ratings to assess.";
 
   // R3 TOO UNCERTAIN TO RANK - checked before anything is ranked
   const r3 = !!top && top.uncertainFlag;
   trace.push({
     code: "R3",
     matched: r3,
-    because: top ? `${pct(top.uncertainPct)} of raters tagged the largest gap UNCERTAINTY (refuse at ${T.UNCERTAIN_MAJORITY}%+)` : "No gap between the companies",
+    because: top ? `${pct(top.uncertainPct)} of raters marked the largest gap as an assumption (refuse at ${T.UNCERTAIN_MAJORITY}%+)` : "No gap between the companies",
   });
   if (r3 && top) {
-    const highSide = (top.meanB ?? 0) >= (top.meanA ?? 0) ? "B" : "A";
-    const lowSide = highSide === "B" ? "A" : "B";
-    const highMean = highSide === "B" ? top.meanB : top.meanA;
-    const lowMean = highSide === "B" ? top.meanA : top.meanB;
-    const by = weekFromNow(now);
+    const high: Side = (top.meanB ?? 0) >= (top.meanA ?? 0) ? "B" : "A";
+    const low: Side = high === "B" ? "A" : "B";
+    const mean = (x: Side) => (x === "A" ? top.meanA : top.meanB);
+    const by = dayFromNow(EXPERIMENT_DAYS, now);
+    const test = cap(`${top.practice.test ?? GENERIC_TEST}.`);
     return {
       ...base,
       rule: "R3",
-      ruleName: RULES.R3.name,
+      title: RULES.R3.title,
       headline: "You are assuming, not observing.",
-      reason: `${pct(top.uncertainPct)} of raters said they are assuming how one practice works. Quorum will not name it as your clash or rank it until you have observed it.`,
+      reason: `${cap(word(top.evidence.UNCERTAINTY))} of ${word(top.evidenceRaters)} participants said they were unsure how one practice works. Quorum will not rank practices or name a clash until you have observed it.`,
       experiment: {
-        hypothesis: `'${top.practice.name}' is closer to '${top.practice.high}' at ${n[highSide]} (guessed ${fmt1(highMean)}) than at ${n[lowSide]} (guessed ${fmt1(lowMean)}).`,
-        test: `${top.practice.test ?? GENERIC_TEST}.`.replace(/^./, (c) => c.toUpperCase()),
-        success: `If the observed gap between the two offices is 2 points or more on the 1-5 anchors, the clash is real. If it is under 1 point, it was an assumption.`,
+        hypothesis: `${cap(shortName(top.practice))} at ${n[high]} are closer to "${top.practice.high}" (guessed ${fmt1(mean(high))}) than at ${n[low]} (guessed ${fmt1(mean(low))}).`,
+        test,
+        success: "If the observed gap between the two offices is 2 points or more on the 1-5 scale, the clash is real. If it is under 1 point, it was an assumption.",
         by: `You will know by ${by}.`,
       },
+      clash: null,
       theory: "experiments",
-      refusedToRank: true,
-      doNotIntegrate: `Do not standardise, merge or announce a common rule for '${top.practice.name}' until the experiment has a result.`,
-      revisitDefault: `Re-run this on ${by}, after the experiment.`,
-      verdict: verdictFor("R3", a),
-      evidenceLine: evLine,
+      verdict: {
+        withheld: true,
+        text: "Accuracy verdict withheld. Most participants were unsure about the largest gap, so Quorum cannot yet say which predictions were right.",
+      },
+      next: { action: test, review: `Review the observations on ${by}, then re-run Quorum.` },
+      doNotIntegrate: `Do not standardise, merge or announce a common rule for ${shortName(top.practice)} until the experiment has a result.`,
     };
   }
 
+  const verdict = { withheld: false, text: predictionVerdict(a, s) };
   const dominant = !!top && (top.share as number) >= T.CONCENTRATION && (top.importance as number) >= T.MATERIAL_IMPORTANCE;
   const domBecause = top
-    ? `${topName} holds ${pct(top.share as number)} of the clash (needs ${T.CONCENTRATION}%+) and importance ${fmt1(top.importance)} (needs ${T.MATERIAL_IMPORTANCE}+)`
+    ? `'${top.practice.name}' holds ${pct(top.share as number)} of the weighted gap (needs ${T.CONCENTRATION}%+) and importance ${fmt1(top.importance)} (needs ${T.MATERIAL_IMPORTANCE}+)`
     : "No gap";
   const pair = a.furthest
     ? `Furthest apart: ${a.furthest.a.name} (${n.A}) scored ${a.furthest.scoreA}, ${a.furthest.b.name} (${n.B}) scored ${a.furthest.scoreB}.`
     : "";
+
+  const clashFor = (x: PracticeStat, headline: string, withSides: boolean): ClashSummary => {
+    const sh = shortName(x.practice);
+    const verb = /s$/.test(sh) ? "account" : "accounts";
+    return {
+      headline,
+      shareLine: `${cap(sh)} ${verb} for ${pct(x.share as number)} of the weighted gap across ${word(practices)} practices, based on ${word(people)} participants.`,
+      shareShort: `${pct(x.share as number)} of the weighted gap (${practices} practices, ${people} participants).`,
+      evidencePhrase: `Ratings for ${sh}: ${evidencePhrase(x)}.`,
+      evidenceShort: `${evidencePhrase(x).replace(", and ", ", ")}.`,
+      sides: withSides
+        ? (["A", "B"] as Side[]).map((side) => {
+            const m = (side === "A" ? x.meanA : x.meanB) as number;
+            return { side, company: n[side], mean: m, lean: lean(m, x.practice.low, x.practice.high) };
+          })
+        : null,
+      scale: { low: x.practice.low, high: x.practice.high },
+    };
+  };
+
+  const pilotReview = `Review the results on ${dayFromNow(PILOT_REVIEW_DAYS, now)}, or sooner if two people from either side resign.`;
 
   // R4 EVIDENCE-BASED FINDING
   const r4 = dominant && !!top?.observedTag;
@@ -182,64 +250,59 @@ export function decide(s: QuorumState, now = new Date()): Finding {
     because: `${domBecause}; evidence majority: ${top?.observedTag ? `${top.observedTag} (${top.evidence[top.observedTag]} of ${top.evidenceRaters})` : "none"}`,
   });
   if (r4 && top) {
-    const tag = top.observedTag!;
+    const sh = shortName(top.practice);
     return {
       ...base,
       rule: "R4",
-      ruleName: RULES.R4.name,
-      headline: `Write one shared rule for '${top.practice.name}' and run it in both companies before merging any team.`,
-      reason: `${pct(top.share as number)} of the clash sits here (${means}), and it matters ${fmt1(top.importance)} out of 5.`,
-      details: [
-        `It rests on: ${top.evidence[tag]} of ${top.evidenceRaters} raters tagged it ${EVIDENCE[tag].name.toUpperCase()} - "${EVIDENCE[tag].question}" Everyone from both companies scored it.`,
-        `The rule must say where on the scale you will sit: 1 = ${top.practice.low}, 5 = ${top.practice.high}.`,
-        pair,
-      ].filter(Boolean),
+      title: RULES.R4.title,
+      headline: `Run a pilot on ${sh} before merging any team.`,
+      reason: `The biggest reported difference is ${sh}, and most participants based their rating on evidence or experience, not on assumption.`,
+      details: [pair].filter(Boolean),
+      clash: clashFor(top, `The biggest reported difference is ${sh}.`, true),
       theory: "evidenceBased",
-      refusedToRank: false,
-      doNotIntegrate: `Do not merge teams or announce the integration timeline until the shared rule for '${top.practice.name}' has run for 4 weeks.`,
-      verdict: verdictFor("R4", a),
-      evidenceLine: evLine,
+      verdict,
+      next: { action: top.practice.pilot ?? GENERIC_PILOT(top.practice.name), review: pilotReview },
+      doNotIntegrate: `Do not standardise ${sh} across both companies, or announce the integration timeline, until the pilot has been reviewed.`,
     };
   }
 
   // R1 ONE CLASH DOMINATES (evidence mixed)
   trace.push({ code: "R1", matched: dominant, because: domBecause });
-  if (dominant && top)
+  if (dominant && top) {
+    const sh = shortName(top.practice);
     return {
       ...base,
       rule: "R1",
-      ruleName: RULES.R1.name,
-      headline: `Address '${top.practice.name}' before integrating anything else.`,
-      reason: `${pct(top.share as number)} of the clash sits here: ${means}. Importance ${fmt1(top.importance)} out of 5.`,
-      details: [pair, `${evLine} No single evidence type has a majority, so treat the size of the gap as estimated.`, "This is where the cost lands first."].filter(
-        Boolean
-      ),
-      refusedToRank: false,
-      doNotIntegrate: `Do not merge teams that depend on '${top.practice.name}', or announce a common process for it, until both sides agree how it will work.`,
-      verdict: verdictFor("R1", a),
-      evidenceLine: evLine,
+      title: RULES.R1.title,
+      headline: `Address ${sh} before integrating anything else.`,
+      reason: `${cap(sh)} is the biggest reported difference, but the ratings mix evidence, estimates and guesses. This is where the cost lands first.`,
+      details: [pair, evLine].filter(Boolean),
+      clash: clashFor(top, `The biggest reported difference is ${sh}.`, true),
+      verdict,
+      next: { action: top.practice.pilot ?? GENERIC_PILOT(top.practice.name), review: pilotReview },
+      doNotIntegrate: `Do not merge teams that depend on ${sh}, or announce a common process for it, until both sides agree how it will work.`,
     };
+  }
 
-  // R2 BROADLY SPREAD
+  // R2 BROADLY SPREAD - no single winner
   const three = a.ranked.slice(0, 3);
   trace.push({ code: "R2", matched: true, because: `No practice is above both thresholds. ${domBecause}` });
   return {
     ...base,
     rule: "R2",
-    ruleName: RULES.R2.name,
+    title: RULES.R2.title,
     headline: "This is not one clash, it is a general difference in working style.",
     reason: three.length
-      ? `The top three: ${three.map((x) => `'${x.practice.name}' ${pct(x.share as number)}`).join(", ")}.`
+      ? `No single practice explains it. The largest differences are ${listAnd(three.map((x) => `${shortName(x.practice)} (${pct(x.share as number)})`))}.`
       : "The two companies scored every practice the same.",
-    details: [
-      "The risk is the pace of integration, not any single practice.",
-      "Slow the merge sequence: merge one team first, run it for a month, and re-run Quorum before merging the next.",
-    ],
-    refusedToRank: false,
-    doNotIntegrate: "Do not merge more than one team at a time, and do not announce a full integration date.",
-    verdict: verdictFor("R2", a),
-    evidenceLine: evLine,
+    details: ["The risk is the pace of integration, not any single practice."],
+    clash: top
+      ? clashFor(top, `No single practice dominates. The differences are spread across ${listAnd(three.map((x) => shortName(x.practice)))}.`, false)
+      : null,
+    verdict: { withheld: false, text: top ? `${verdict.text} No single practice dominates, so this ranking is weak.` : verdict.text },
+    next: { action: SPREAD_PILOT, review: `Re-run Quorum on ${dayFromNow(28, now)} (after four weeks), or sooner if two people from either side resign.` },
+    doNotIntegrate: "Do not announce a single fix or a full integration date: no one practice explains the difference.",
   };
 }
 
-export const PICK_COUNT = LIMITS.PICKS;
+export const evidenceText = evidencePhrase;

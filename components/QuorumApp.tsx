@@ -7,7 +7,8 @@ import { leaders } from "@/lib/scoring";
 import { clearLocal, decodeState, emptyState, loadLocal, saveLocal, SHARE_PARAM, uid } from "@/lib/state";
 import { DEFAULT_PRACTICES, MODEL_MAP } from "@/lib/theory";
 import type { QuorumState, SampleVariant } from "@/lib/types";
-import Screen1, { setupBlockers } from "./Screen1";
+import Screen1 from "./Screen1";
+import { setupIssues } from "@/lib/validation";
 import Screen2 from "./Screen2";
 import Screen3 from "./Screen3";
 import Screen4 from "./Screen4";
@@ -48,7 +49,7 @@ export default function QuorumApp() {
 
   const reachable = (i: number): boolean => {
     if (i === 1) return true;
-    if (i === 2) return setupBlockers(s).length === 0;
+    if (i === 2) return setupIssues(s).length === 0;
     if (i === 3) return reachable(2) && leaders(s).every((l) => !!s.predictions[l.id]?.lockedAt);
     return s.revealed;
   };

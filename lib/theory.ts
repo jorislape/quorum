@@ -32,19 +32,29 @@ export const THEORY = {
 
 export const T = {
   MIN_PER_SIDE: 2,
-  MIN_PRACTICES: 5,
+  MIN_PRACTICES: 6, // team decision: 6-8 practices, matching the setup screen
   CONCENTRATION: 40, // top practice's % share of total clash
   MATERIAL_IMPORTANCE: 3.5, // its mean importance, out of 5
   UNCERTAIN_MAJORITY: 50, // % of raters tagging it UNCERTAINTY
 } as const;
 
-/* ---------- Limits for the input screens ---------- */
-export const LIMITS = { MIN_PEOPLE: 3, MAX_PEOPLE: 8, MIN_PRACTICE_LIST: 6, MAX_PRACTICE_LIST: 8, PICKS: 2 } as const;
+/* ---------- Setup limits: defined once, used by setup, validation, the engine and explanations ---------- */
+export const LIMITS = {
+  MIN_PEOPLE: 4,
+  MAX_PEOPLE: 8,
+  MIN_PER_SIDE: T.MIN_PER_SIDE,
+  MIN_LEADERS: 1,
+  MIN_PRACTICE_LIST: T.MIN_PRACTICES,
+  MAX_PRACTICE_LIST: 8,
+  PICKS: 2,
+} as const;
+export const LIMITS_SENTENCE = `${LIMITS.MIN_PEOPLE}-${LIMITS.MAX_PEOPLE} participants, at least ${LIMITS.MIN_PER_SIDE} from each company and at least ${LIMITS.MIN_LEADERS} leader. ${LIMITS.MIN_PRACTICE_LIST}-${LIMITS.MAX_PRACTICE_LIST} practices.`;
 
 /* ---------- Every threshold, with its number and what it means ---------- */
 export const THRESHOLD_LABELS = {
   MIN_PER_SIDE: `MIN_PER_SIDE = ${T.MIN_PER_SIDE}: at least ${T.MIN_PER_SIDE} people from each company`,
   MIN_PRACTICES: `MIN_PRACTICES = ${T.MIN_PRACTICES}: at least ${T.MIN_PRACTICES} practices scored`,
+  PEOPLE: `Participants: ${LIMITS.MIN_PEOPLE}-${LIMITS.MAX_PEOPLE}, at least ${LIMITS.MIN_LEADERS} leader`,
   CONCENTRATION: `CONCENTRATION = ${T.CONCENTRATION}%: one practice holds ${T.CONCENTRATION}% or more of the total clash`,
   MATERIAL_IMPORTANCE: `MATERIAL_IMPORTANCE = ${T.MATERIAL_IMPORTANCE}: and people rate it ${T.MATERIAL_IMPORTANCE} out of 5 or higher for importance`,
   UNCERTAIN_MAJORITY: `UNCERTAIN_MAJORITY = ${T.UNCERTAIN_MAJORITY}%: if ${T.UNCERTAIN_MAJORITY}% or more of raters tag a practice UNCERTAINTY, it is assumed, not observed`,
@@ -56,10 +66,10 @@ export const SCALE = [1, 2, 3, 4, 5] as const;
 export const IMPORTANCE_LABELS = { low: "barely matters", high: "matters a lot" } as const;
 export const CONFIDENCE_LABELS = { low: "a guess", high: "certain" } as const;
 
-export const EVIDENCE: Record<Evidence, { name: string; question: string }> = {
-  CERTAINTY: { name: "Certainty", question: "We have evidence for how this actually works here." },
-  RISK: { name: "Risk", question: "We can estimate it from experience." },
-  UNCERTAINTY: { name: "Uncertainty", question: "We are assuming." },
+export const EVIDENCE: Record<Evidence, { name: string; question: string; did: string }> = {
+  CERTAINTY: { name: "Certainty", question: "We have evidence for how this actually works here.", did: "cited evidence" },
+  RISK: { name: "Risk", question: "We can estimate it from experience.", did: "estimated from experience" },
+  UNCERTAINTY: { name: "Uncertainty", question: "We are assuming.", did: "were unsure" },
 };
 
 export const SIDE_LABEL: Record<Side, string> = { A: "Company A", B: "Company B" };
@@ -69,6 +79,8 @@ export const ROLE_LABEL: Record<Role, string> = { LEADER: "leader", STAFF: "staf
 export const DEFAULT_PRACTICES: Practice[] = [
   {
     id: "approve",
+    short: "decision approvals",
+    pilot: "For the next ten routine decisions, agree who can approve each one. Track approval time and how many decisions are reopened.",
     name: "How decisions get approved",
     low: "one person decides on the spot",
     high: "formal sign-off by several",
@@ -76,6 +88,8 @@ export const DEFAULT_PRACTICES: Practice[] = [
   },
   {
     id: "feedback",
+    short: "feedback",
+    pilot: "For the next ten reviews between the two companies, agree one feedback format. Track how many comments need a follow-up question.",
     name: "How feedback is given",
     low: "blunt and direct",
     high: "indirect and softened",
@@ -83,6 +97,8 @@ export const DEFAULT_PRACTICES: Practice[] = [
   },
   {
     id: "disagree",
+    short: "disagreement",
+    pilot: "In the next four mixed meetings, ask each person for one objection before deciding. Track how many objections are raised in the room versus afterwards.",
     name: "How disagreement is expressed",
     low: "openly challenged in the room",
     high: "raised privately afterwards",
@@ -90,6 +106,8 @@ export const DEFAULT_PRACTICES: Practice[] = [
   },
   {
     id: "autonomy",
+    short: "junior autonomy",
+    pilot: "For the next two weeks, write down which decisions juniors may take alone. Track how many times they still check first, and how many mistakes follow.",
     name: "How much autonomy juniors have",
     low: "act without asking",
     high: "check before acting",
@@ -97,6 +115,8 @@ export const DEFAULT_PRACTICES: Practice[] = [
   },
   {
     id: "meetings",
+    short: "meetings",
+    pilot: "For the next six mixed meetings, use one shared agenda and a three-line written follow-up. Track how many actions are done by the next meeting.",
     name: "How meetings run",
     low: "loose, decided in the room",
     high: "agenda, minutes, follow-ups",
@@ -104,6 +124,8 @@ export const DEFAULT_PRACTICES: Practice[] = [
   },
   {
     id: "deadlines",
+    short: "deadlines",
+    pilot: "For the next ten shared deadlines, agree in writing whether each one is firm or flexible. Track how many move, and by how many days.",
     name: "How deadlines are treated",
     low: "a firm commitment",
     high: "a moving target",
@@ -111,12 +133,20 @@ export const DEFAULT_PRACTICES: Practice[] = [
   },
   {
     id: "info",
+    short: "information sharing",
+    pilot: "For the next two weeks, put all project documents for one mixed team in one shared folder. Track how many access requests are needed.",
     name: "How information is shared",
     low: "default open to everyone",
     high: "shared on a need-to-know basis",
     test: "check the access settings on ten shared documents in each office",
   },
 ];
+export const GENERIC_PILOT = (name: string) =>
+  `For the next two weeks, agree one shared way of handling '${name}' in one mixed team. Track where it breaks down.`;
+export const SPREAD_PILOT =
+  "Merge one mixed team first and run it for four weeks. Each week, note which practice caused friction, then re-run Quorum.";
+export const PILOT_REVIEW_DAYS = 14;
+export const EXPERIMENT_DAYS = 7;
 export const GENERIC_TEST = "observe three real cases in each office this week and score what actually happened on the anchors";
 
 /* ---------- Captions ---------- */
@@ -138,12 +168,13 @@ export const ACK_CAPTION = "Each person confirms they have read the record. This
 
 /* ---------- Engine rules ---------- */
 export const RULES = {
-  R0: { code: "R0", name: "NOT READY" },
-  R1: { code: "R1", name: "ONE CLASH DOMINATES" },
-  R2: { code: "R2", name: "BROADLY SPREAD" },
-  R3: { code: "R3", name: "TOO UNCERTAIN TO RANK" },
-  R4: { code: "R4", name: "EVIDENCE-BASED FINDING" },
+  R0: { code: "R0", name: "NOT READY", title: "Not enough input yet" },
+  R1: { code: "R1", name: "ONE CLASH DOMINATES", title: "One clash dominates" },
+  R2: { code: "R2", name: "BROADLY SPREAD", title: "The differences are spread out" },
+  R3: { code: "R3", name: "TOO UNCERTAIN TO RANK", title: "Too uncertain to rank" },
+  R4: { code: "R4", name: "EVIDENCE-BASED FINDING", title: "Evidence-based finding" },
 } as const;
+export const NEXT_STEP_CAPTION = "A pilot the team can run, with one owner and a date to look at the results again.";
 
 /* ---------- Every model and the screen it lives on (app footer and README) ---------- */
 export const MODEL_MAP: { model: string; screen: string }[] = [

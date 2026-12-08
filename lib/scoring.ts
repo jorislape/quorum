@@ -26,12 +26,13 @@ export interface FurthestPair {
   scoreB: number;
 }
 
+export type PickStatus = "first" | "topTwo" | "outside";
 export interface LeaderResult {
   leader: Person;
-  picks: Practice[];
+  picks: { practice: Practice; status: PickStatus }[];
   confidence: number | null;
-  namedTop: boolean; // picked the #1 practice
-  inTopTwo: number; // how many picks are in the real top two
+  namedTop: boolean; // picked a practice ranked first (ties count)
+  inTopTwo: number; // how many of the picks are in the actual top two (ties count)
 }
 
 export interface Analysis {
@@ -39,6 +40,8 @@ export interface Analysis {
   ranked: PracticeStat[]; // scored practices, highest share first
   totalClash: number;
   top: PracticeStat | null;
+  firstIds: string[]; // every practice tied for first
+  topTwoIds: string[]; // every practice ranked first or second, ties included
   furthest: FurthestPair | null; // on the top practice
   leaders: LeaderResult[];
   meanConfidence: number | null;
@@ -124,23 +127,35 @@ export function analyse(s: QuorumState): Analysis {
   const ranked = stats.filter((x) => x.share !== null).sort((x, y) => (y.share as number) - (x.share as number));
   const totalClash = stats.reduce((acc, x) => acc + (x.weightedClash ?? 0), 0);
   const top = ranked.length && totalClash > 0 ? ranked[0] : null;
-  const topTwo = ranked.slice(0, 2).map((x) => x.practice.id);
+  const EPS = 1e-9;
+  const sh = (x: PracticeStat) => x.share as number;
+  const firstIds = top ? ranked.filter((x) => Math.abs(sh(x) - sh(top)) < EPS).map((x) => x.practice.id) : [];
+  // Second place is the best share below first; everything tied with it is also "top two".
+  const second = ranked.find((x) => !firstIds.includes(x.practice.id) && sh(x) > EPS);
+  const topTwo =
+    firstIds.length >= 2 || !second
+      ? firstIds
+      : [...firstIds, ...ranked.filter((x) => Math.abs(sh(x) - sh(second)) < EPS).map((x) => x.practice.id)];
 
   const ls = leaders(s).map((l) => {
     const pred = s.predictions[l.id];
-    const picks = (pred?.lockedAt ? pred.practiceIds : [])
+    const picked = (pred?.lockedAt ? pred.practiceIds : [])
       .map((id) => s.practices.find((p) => p.id === id))
       .filter(Boolean) as Practice[];
+    const picks = picked.map((practice) => ({
+      practice,
+      status: (firstIds.includes(practice.id) ? "first" : topTwo.includes(practice.id) ? "topTwo" : "outside") as PickStatus,
+    }));
     return {
       leader: l,
       picks,
       confidence: pred?.lockedAt && typeof pred.confidence === "number" ? pred.confidence : null,
-      namedTop: !!top && picks.some((p) => p.id === top.practice.id),
-      inTopTwo: picks.filter((p) => topTwo.includes(p.id)).length,
+      namedTop: picks.some((p) => p.status === "first"),
+      inTopTwo: picks.filter((p) => p.status !== "outside").length,
     };
   });
   const counts = new Map<string, number>();
-  for (const l of ls) for (const p of l.picks) counts.set(p.id, (counts.get(p.id) ?? 0) + 1);
+  for (const l of ls) for (const p of l.picks) counts.set(p.practice.id, (counts.get(p.practice.id) ?? 0) + 1);
   const maxCount = Math.max(0, ...counts.values());
   const mostPicked = s.practices.filter((p) => maxCount > 0 && counts.get(p.id) === maxCount);
 
@@ -149,11 +164,15 @@ export function analyse(s: QuorumState): Analysis {
     ranked,
     totalClash,
     top,
+    firstIds,
+    topTwoIds: topTwo,
     furthest: top ? furthestApart(s, top.practice.id) : null,
     leaders: ls,
     meanConfidence: mean(ls.map((l) => l.confidence).filter((c): c is number => c !== null)),
     mostPicked,
   };
 }
+
+export const shortName = (p: Practice) => p.short ?? p.name.charAt(0).toLowerCase() + p.name.slice(1);
 
 export const fmt1 = (n: number | null) => (n === null ? "not scored" : n.toFixed(1));

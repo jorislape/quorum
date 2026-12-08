@@ -17,6 +17,8 @@ export interface Practice {
   low: string; // anchor for 1
   high: string; // anchor for 5
   test?: string; // a cheap way to observe this practice (used by R3)
+  short?: string; // plain short name for sentences, e.g. "decision approvals"
+  pilot?: string; // a small pilot for this practice (used by R4 and R1)
 }
 
 /** One person's answer on one practice. A missing field means "not scored", never 0. */
@@ -46,7 +48,9 @@ export interface QuorumState {
   ratings: Ratings;
   submitted: string[]; // people who pressed "pass to next"
   revealed: boolean;
-  revisitTrigger: string;
+  revisitTrigger: string; // the review date or trigger for the next step
+  nextAction: string; // "" = use the engine's suggestion
+  nextOwnerId?: string;
   acks: Record<string, string>; // personId -> ISO timestamp
   sample?: { variant: SampleVariant };
 }

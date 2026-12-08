@@ -1,22 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { evidenceText, names, type Finding } from "@/lib/decision";
-import { fmt1 } from "@/lib/scoring";
+import { names, type Finding } from "@/lib/decision";
 import {
   CLASH_CAVEAT,
   CLASH_FORMULA,
   ENGINE_ORDER_NOTE,
   EVIDENCE,
+  NEXT_STEP_CAPTION,
   REVISIT_CAPTION,
   RULES,
-  T,
   THEORY,
   THRESHOLD_LABELS,
 } from "@/lib/theory";
 import type { Evidence, QuorumState, SampleVariant } from "@/lib/types";
 import { ClashBars } from "./charts";
-import { Blocked, Button, Caption, Card, Chip, H2, inputCls } from "./ui";
+import { Button, Caption, Card, H2, inputCls } from "./ui";
 
 type Props = {
   s: QuorumState;
@@ -33,9 +31,9 @@ export default function Screen4({ s, f, update, onSample }: Props) {
         <FindingCard s={s} f={f} update={update} />
       ) : (
         <>
-          <ClashMap s={s} f={f} />
-          <Overconfidence s={s} f={f} />
-          <EvidencePanel s={s} f={f} />
+          {f.rule === "R3" ? <ExperimentPanel f={f} /> : <ClashMap s={s} f={f} />}
+          <Predictions s={s} f={f} />
+          <EvidencePanel f={f} />
           <FindingCard s={s} f={f} update={update} />
         </>
       )}
@@ -51,13 +49,13 @@ function DemoBar({ v, onSample }: { v: SampleVariant; onSample: Props["onSample"
       <p className="mb-2 text-sm font-semibold text-mute">Sample merger - demo switches</p>
       <div className="flex gap-1 rounded-lg bg-panel p-1">
         <button className={seg(v === "R4")} onClick={() => onSample("R4")}>
-          Evidence (R4)
+          Clear evidence
         </button>
         <button className={seg(v === "R3")} onClick={() => onSample("R3")}>
-          Top is assumed (R3)
+          Mostly assumed
         </button>
         <button className={seg(v === "R2")} onClick={() => onSample("R2")}>
-          Gaps flat (R2)
+          Spread out
         </button>
       </div>
     </div>
@@ -66,46 +64,82 @@ function DemoBar({ v, onSample }: { v: SampleVariant; onSample: Props["onSample"
 
 function ClashMap({ s, f }: { s: QuorumState; f: Finding }) {
   const a = f.analysis;
-  const n = names(s);
-  const refused = f.rule === "R3";
-  const rows = refused ? a.stats : a.ranked;
-  const top = a.top;
-  let headline = "";
-  if (!top) headline = "The two companies scored every practice the same.";
-  else if (refused)
-    headline = `The largest gap sits on a practice ${Math.round(top.uncertainPct)}% of raters are assuming. Quorum will not rank it.`;
-  else if ((top.share as number) >= T.CONCENTRATION)
-    headline = `${Math.round(top.share as number)}% of your culture clash sits in one practice: ${top.practice.name.toLowerCase()}.`;
-  else {
-    const two = a.ranked.slice(0, 2);
-    const sum = two.reduce((acc, x) => acc + (x.share as number), 0);
-    headline = `${Math.round(sum)}% of your culture clash sits in two practices: ${two.map((x) => x.practice.name.toLowerCase()).join(", and ")}.`;
-  }
+  const c = f.clash;
   return (
     <Card>
       <H2 tag="a">The clash map</H2>
-      <p className="text-2xl font-bold leading-snug sm:text-3xl">{headline}</p>
-      <p className="mt-2 text-sm text-mute">
-        A = {n.A}. B = {n.B}. Means of &quot;how it works here today&quot;, 1-5.
-        {refused && " Shown in the order entered, not ranked."}
+      {c && (
+        <>
+          <p className="text-2xl font-bold leading-snug sm:text-3xl">{c.headline}</p>
+          {c.sides && (
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {c.sides.map((x) => (
+                <div key={x.side} className="rounded-lg bg-panel2 p-3">
+                  <p className="text-sm font-semibold text-mute">{x.company}</p>
+                  <p className="num text-4xl font-extrabold">{x.mean.toFixed(1)}</p>
+                  <p className="text-sm leading-snug">{x.lean}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {c.sides && c.scale && (
+            <p className="mt-2 text-sm text-mute">
+              Scale: 1 = {c.scale.low}. 5 = {c.scale.high}.
+            </p>
+          )}
+          <p className="num mt-4 text-lg">{c.shareLine}</p>
+          <p className="mt-1 text-lg text-mute">{c.evidencePhrase}</p>
+        </>
+      )}
+      <p className="mt-5 text-sm font-semibold text-mute">
+        All practices, by share of the weighted gap. A = {names(s).A}, B = {names(s).B}.
       </p>
-      <div className="mt-5">
-        <ClashBars rows={rows} ranked={!refused} highlightId={refused ? undefined : top?.practice.id} />
+      <div className="mt-2">
+        <ClashBars rows={a.ranked} ranked highlightId={f.rule === "R2" ? undefined : a.top?.practice.id} />
       </div>
       <p className="mt-4 text-lg font-semibold">{CLASH_CAVEAT}</p>
-      <Caption>{CLASH_FORMULA}</Caption>
     </Card>
   );
 }
 
-function Overconfidence({ s, f }: { s: QuorumState; f: Finding }) {
+/** R3: the chart and ranking are replaced by the experiment. */
+function ExperimentPanel({ f }: { f: Finding }) {
+  const e = f.experiment!;
+  return (
+    <section className="rounded-xl border-2 border-dashed border-accent bg-panel p-4 sm:p-6">
+      <H2 tag="a">Ranking withheld</H2>
+      <p className="text-2xl font-extrabold leading-snug sm:text-3xl">{f.headline}</p>
+      <p className="mt-2 text-lg text-mute">{f.reason}</p>
+      <p className="mt-5 text-sm font-bold uppercase tracking-wider text-accent">Run one cheap experiment first</p>
+      <div className="mt-2 space-y-2">
+        {(
+          [
+            ["Hypothesis", e.hypothesis],
+            ["Test", e.test],
+            ["Success condition", e.success],
+            ["When", e.by],
+          ] as const
+        ).map(([k, v]) => (
+          <div key={k} className="rounded-lg bg-panel2 px-3 py-2">
+            <span className="font-bold">{k}: </span>
+            {v}
+          </div>
+        ))}
+      </div>
+      <Caption model={THEORY.experiments.name}>{THEORY.experiments.def}</Caption>
+      <Caption model={THEORY.uncertainty.name}>{THEORY.uncertainty.def}</Caption>
+    </section>
+  );
+}
+
+function Predictions({ s, f }: { s: QuorumState; f: Finding }) {
   const a = f.analysis;
-  const showHits = f.rule === "R1" || f.rule === "R4";
-  const topTwo = a.ranked.slice(0, 2);
+  const w = f.verdict.withheld;
+  const label = { first: "ranked first", topTwo: "in the top two", outside: "not in the top two" } as const;
   return (
     <section className="rounded-xl border-2 border-accent bg-panel p-4 sm:p-6">
       <H2 tag="b">Leaders predicted. Here is the evidence.</H2>
-      <p className="text-2xl font-extrabold leading-snug sm:text-3xl">{f.verdict}</p>
+      <p className={`text-2xl font-extrabold leading-snug sm:text-3xl ${w ? "text-mute" : ""}`}>{f.verdict.text}</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {a.leaders.map((l) => (
           <div key={l.leader.id} className="rounded-lg bg-panel2 p-4">
@@ -117,36 +151,37 @@ function Overconfidence({ s, f }: { s: QuorumState; f: Finding }) {
                 confidence <span className="text-xl font-extrabold text-ink">{l.confidence ?? "-"}</span>/5
               </p>
             </div>
+            {!w && (
+              <div className="num mt-2 grid grid-cols-2 gap-2 text-sm">
+                <p className="rounded-md border border-line px-2 py-1">
+                  Largest gap: <b className={l.namedTop ? "text-accent" : ""}>{l.namedTop ? "yes" : "no"}</b>
+                </p>
+                <p className="rounded-md border border-line px-2 py-1">
+                  Top two: <b>{l.inTopTwo} of 2</b>
+                </p>
+              </div>
+            )}
             <ul className="mt-2 space-y-1">
-              {l.picks.map((p) => {
-                const hit = showHits && a.top?.practice.id === p.id;
-                return (
-                  <li key={p.id} className={hit ? "font-bold text-accent" : ""}>
-                    {showHits ? (hit ? "RIGHT - " : "missed - ") : "- "}
-                    {p.name}
-                  </li>
-                );
-              })}
+              {l.picks.map((p) => (
+                <li key={p.practice.id} className={!w && p.status !== "outside" ? "font-semibold text-accent" : ""}>
+                  {p.practice.name}
+                  {!w && <span className="text-sm font-normal text-mute"> - {label[p.status]}</span>}
+                </li>
+              ))}
             </ul>
           </div>
         ))}
       </div>
-      {f.rule !== "R3" && topTwo.length > 0 && (
-        <p className="num mt-4 text-mute">
-          Real top two: {topTwo.map((x) => `${x.practice.name} (${Math.round(x.share as number)}%)`).join(", ")}.
-        </p>
-      )}
       <Caption model={THEORY.overconfidence.name}>{THEORY.overconfidence.def}</Caption>
     </section>
   );
 }
 
-function EvidencePanel({ s, f }: { s: QuorumState; f: Finding }) {
+function EvidencePanel({ f }: { f: Finding }) {
   const tags: Evidence[] = ["CERTAINTY", "RISK", "UNCERTAINTY"];
   return (
     <Card>
-      <H2 tag="c">Evidence condition</H2>
-      <p className="mb-3 text-mute">How many raters said they have evidence, can estimate, or are assuming.</p>
+      <H2 tag="c">What the ratings were based on</H2>
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <table className="num w-full table-fixed text-left">
           <thead>
@@ -165,7 +200,7 @@ function EvidencePanel({ s, f }: { s: QuorumState; f: Finding }) {
               <tr key={x.practice.id} className={`border-b border-line last:border-0 ${x.uncertainFlag ? "text-accent" : ""}`}>
                 <td className="py-2 pr-2 font-semibold leading-snug">
                   {x.practice.name}
-                  {x.uncertainFlag && <span className="block text-xs font-bold uppercase">Flag: {Math.round(x.uncertainPct)}% assuming</span>}
+                  {x.uncertainFlag && <span className="block text-xs font-bold uppercase">Mostly assumed ({Math.round(x.uncertainPct)}%)</span>}
                 </td>
                 {tags.map((t) => (
                   <td key={t} className="px-1 py-2 text-center text-lg">
@@ -183,32 +218,27 @@ function EvidencePanel({ s, f }: { s: QuorumState; f: Finding }) {
             <b className="text-ink">
               <span className="sm:hidden">{EVIDENCE[t].name.charAt(0)} = </span>
               {EVIDENCE[t].name}:
-            </b> {EVIDENCE[t].question}
+            </b>{" "}
+            {EVIDENCE[t].question}
           </li>
         ))}
       </ul>
-      <Caption model={THEORY.uncertainty.name}>
-        {THEORY.uncertainty.def} {THRESHOLD_LABELS.UNCERTAIN_MAJORITY}. ({s.people.length} raters.)
-      </Caption>
+      <Caption model={THEORY.uncertainty.name}>{THEORY.uncertainty.def}</Caption>
     </Card>
   );
 }
 
 function FindingCard({ s, f, update }: { s: QuorumState; f: Finding; update: Props["update"] }) {
-  const [why, setWhy] = useState(true);
-  const trigger = s.revisitTrigger || f.revisitDefault;
-  const triggerOk = /\d/.test(trigger);
-  const refusal = f.rule === "R3";
-  const top = f.analysis.top;
+  const action = s.nextAction || f.next.action;
+  const review = s.revisitTrigger || f.next.review;
+  const reviewOk = /\d/.test(review);
+  const isR0 = f.rule === "R0";
   return (
-    <section className={`rounded-xl border-2 bg-panel p-4 sm:p-6 ${refusal ? "border-dashed border-accent" : "border-accent"}`}>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        {f.rule !== "R0" && <span className="text-base font-semibold text-accent">d</span>}
-        <Chip>
-          {f.rule} - {f.ruleName}
-        </Chip>
-      </div>
-      {refusal && <p className="mb-1 text-sm font-bold uppercase tracking-wider text-accent">Refused to rank</p>}
+    <section className="rounded-xl border-2 border-accent bg-panel p-4 sm:p-6">
+      <p className="mb-2 text-sm font-bold uppercase tracking-wider text-accent">
+        {!isR0 && "d - "}
+        {f.title}
+      </p>
       <p className="text-3xl font-extrabold leading-tight sm:text-4xl">{f.headline}</p>
       <p className="mt-3 text-lg text-mute">{f.reason}</p>
 
@@ -222,26 +252,6 @@ function FindingCard({ s, f, update }: { s: QuorumState; f: Finding; update: Pro
           ))}
         </ul>
       )}
-
-      {f.experiment && (
-        <div className="mt-4 space-y-2">
-          <p className="text-sm font-bold uppercase tracking-wider text-accent">One cheap experiment</p>
-          {(
-            [
-              ["Hypothesis", f.experiment.hypothesis],
-              ["Test", f.experiment.test],
-              ["Success condition", f.experiment.success],
-              ["When", f.experiment.by],
-            ] as const
-          ).map(([k, v]) => (
-            <div key={k} className="rounded-lg bg-panel2 px-3 py-2">
-              <span className="font-bold">{k}: </span>
-              {v}
-            </div>
-          ))}
-        </div>
-      )}
-
       {f.details.length > 0 && (
         <ul className="mt-4 space-y-2">
           {f.details.map((x, i) => (
@@ -251,63 +261,74 @@ function FindingCard({ s, f, update }: { s: QuorumState; f: Finding; update: Pro
           ))}
         </ul>
       )}
+      {f.theory && f.rule !== "R3" && <Caption model={THEORY[f.theory].name}>{THEORY[f.theory].def}</Caption>}
 
-      {f.theory && (
-        <Caption model={THEORY[f.theory].name}>{THEORY[f.theory].def}</Caption>
+      {!isR0 && (
+        <div className="mt-5 rounded-lg border-2 border-line p-4">
+          <p className="text-sm font-bold uppercase tracking-wider text-accent">{f.rule === "R3" ? "Next step: the experiment" : "Next step: a pilot"}</p>
+          <label htmlFor="action" className="mt-2 block text-sm font-semibold text-mute">
+            Action (edit it to fit your team)
+          </label>
+          <textarea id="action" rows={3} className={`${inputCls} mt-1 text-lg`} value={action} onChange={(e) => update({ nextAction: e.target.value })} />
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1 block text-sm font-semibold text-mute">Owner</span>
+              <select className={inputCls} value={s.nextOwnerId ?? ""} onChange={(e) => update({ nextOwnerId: e.target.value || undefined })}>
+                <option value="">Choose an owner</option>
+                {s.people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({names(s)[p.side]})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-sm font-semibold text-mute">Review date or trigger</span>
+              <input className={inputCls} value={review} onChange={(e) => update({ revisitTrigger: e.target.value })} />
+            </label>
+          </div>
+          {!reviewOk && <p className="mt-1 text-sm text-accent">Add a number or a date, so everyone can tell when to review.</p>}
+          {(s.nextAction || s.revisitTrigger) && (
+            <Button variant="ghost" className="mt-1 px-0 text-sm" onClick={() => update({ nextAction: "", revisitTrigger: "" })}>
+              Reset to the suggested step
+            </Button>
+          )}
+          <p className="mt-2 text-sm text-dim">{NEXT_STEP_CAPTION}</p>
+          <Caption model={THEORY.escalation.name}>
+            {THEORY.escalation.def} {REVISIT_CAPTION}
+          </Caption>
+        </div>
       )}
-      {f.rule === "R1" && top && <p className="mt-2 text-sm text-mute">{evidenceText(top)}</p>}
 
-      <div className="mt-5 rounded-lg border border-line p-4">
+      <div className="mt-4 rounded-lg border border-line p-4">
         <p className="text-sm font-bold uppercase tracking-wider text-accent">Do not integrate yet</p>
         <p className="mt-1 text-xl font-bold">{f.doNotIntegrate}</p>
       </div>
 
-      <div className="mt-4 rounded-lg border border-line p-4">
-        <label htmlFor="trigger" className="text-sm font-bold uppercase tracking-wider text-accent">
-          Revisit trigger
-        </label>
-        <input id="trigger" className={`${inputCls} mt-2 text-lg`} value={trigger} onChange={(e) => update({ revisitTrigger: e.target.value })} />
-        {!triggerOk && <p className="mt-1 text-sm text-accent">Add a number or a date, so everyone can tell when it fires.</p>}
-        <Caption>
-          {THEORY.escalation.name}: {THEORY.escalation.def} {REVISIT_CAPTION}
-        </Caption>
-      </div>
+      <details className="mt-4 rounded-lg bg-panel2 p-3 text-sm">
+        <summary className="cursor-pointer font-semibold text-mute">Why this result?</summary>
+        <p className="mb-2 mt-3 text-mute">Rules are checked in order. The first match wins.</p>
+        <ol className="space-y-1">
+          {f.trace.map((t) => (
+            <li key={t.code} className={t.matched ? "font-semibold text-ink" : "text-mute"}>
+              {t.matched ? "MATCH" : "no"} - {t.code} {RULES[t.code].name}: {t.because}
+            </li>
+          ))}
+        </ol>
+        <ul className="mt-3 space-y-0.5 text-dim">
+          {Object.values(THRESHOLD_LABELS).map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
+        <p className="mt-2 text-dim">{CLASH_FORMULA}</p>
+        <p className="mt-2 text-dim">{ENGINE_ORDER_NOTE}</p>
+        <p className="mt-2 text-dim">Ties: practices with the same share share the same rank, for the clash map and for the prediction check.</p>
+      </details>
 
-      <div className="mt-4">
-        <button className="text-sm font-semibold text-mute underline" onClick={() => setWhy(!why)}>
-          {why ? "Hide" : "Show"} why you got this result
-        </button>
-        {why && (
-          <div className="mt-2 rounded-lg bg-panel2 p-3 text-sm">
-            <p className="mb-2 text-mute">Rules are checked in order. The first match wins.</p>
-            <ol className="space-y-1">
-              {f.trace.map((t) => (
-                <li key={t.code} className={t.matched ? "font-semibold text-ink" : "text-mute"}>
-                  {t.matched ? "MATCH" : "no"} - {t.code} {RULES[t.code].name}: {t.because}
-                </li>
-              ))}
-            </ol>
-            <ul className="mt-3 space-y-0.5 text-dim">
-              {Object.values(THRESHOLD_LABELS).map((l) => (
-                <li key={l}>{l}</li>
-              ))}
-            </ul>
-            <p className="mt-2 text-dim">{ENGINE_ORDER_NOTE}</p>
-          </div>
-        )}
-      </div>
-
-      {f.rule !== "R0" ? (
+      {!isR0 && (
         <div className="mt-5 flex justify-end">
           <Button onClick={() => update({ step: 5 })}>Write the record</Button>
         </div>
-      ) : (
-        <Blocked items={[]} />
-      )}
-      {top && f.rule !== "R0" && f.rule !== "R3" && (
-        <p className="num mt-3 text-right text-sm text-dim">
-          Top practice: {names(s).A} {fmt1(top.meanA)} {"->"} {names(s).B} {fmt1(top.meanB)}
-        </p>
       )}
     </section>
   );
