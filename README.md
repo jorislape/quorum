@@ -14,7 +14,7 @@ After a merger, two ways of working collide. Leaders decide quickly and confiden
 | Problem area | Post-merger culture integration |
 | User | Leaders and staff from two merging companies, on one shared screen |
 | Problem | Leaders confidently assume where the cultures will clash, integrate on that assumption, and discover the real clash only once it is expensive. |
-| Tools used | Next.js (App Router), TypeScript, Tailwind CSS, Vercel; Geist font, Motion (animation) and NumberFlow (animated numbers). Charts are our own inline SVG - no chart library. No database, no auth, no AI calls. |
+| Tools used | Next.js (App Router), TypeScript, Tailwind CSS, Vercel; Geist Sans, Geist Serif and Geist Mono fonts (editorial "evidence brief" design: paper, ink, one accent), Motion (animation) and NumberFlow (animated numbers). Charts are our own inline SVG - no chart library. No database, no auth, no AI calls. |
 
 ## How it works
 

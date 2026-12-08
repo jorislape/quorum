@@ -143,6 +143,18 @@ export const DEFAULT_PRACTICES: Practice[] = [
 ];
 export const GENERIC_PILOT = (name: string) =>
   `For the next two weeks, agree one shared way of handling '${name}' in one mixed team. Track where it breaks down.`;
+export const PILOT_TITLES: Record<string, string> = {
+  approve: "Pilot a shared approval process",
+  feedback: "Pilot one feedback format",
+  disagree: "Pilot open objections in meetings",
+  autonomy: "Pilot written decision rights for juniors",
+  meetings: "Pilot one meeting format",
+  deadlines: "Pilot firm and flexible deadlines",
+  info: "Pilot one shared folder",
+};
+export const GENERIC_PILOT_TITLE = (short: string) => `Pilot one shared way of handling ${short}`;
+export const SPREAD_PILOT_TITLE = "Pilot one mixed team first";
+export const EXPERIMENT_TITLE = "Run one cheap experiment first";
 export const SPREAD_PILOT =
   "Merge one mixed team first and run it for four weeks. Each week, note which practice caused friction, then re-run Quorum.";
 export const PILOT_REVIEW_DAYS = 14;

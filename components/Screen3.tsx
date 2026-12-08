@@ -21,7 +21,7 @@ export default function Screen3({ s, update }: Props) {
   const who = (id: string) => s.people.find((p) => p.id === id)!;
 
   const status = (
-    <div className="rounded-xl border border-line bg-panel p-4">
+    <div className="border border-line bg-panel p-4">
       <p className="num text-xl font-extrabold">
         {s.submitted.length} of {s.people.length} submitted
       </p>
@@ -53,7 +53,7 @@ export default function Screen3({ s, update }: Props) {
       <div className="space-y-6">
         {status}
         <Card>
-          <p className="text-2xl font-extrabold">Everyone has scored. Nobody has seen anyone else&apos;s scores.</p>
+          <p className="display text-3xl">Everyone has scored. Nobody has seen anyone else&apos;s scores.</p>
         </Card>
         {reveal}
         {captions}
@@ -66,7 +66,7 @@ export default function Screen3({ s, update }: Props) {
         {status}
         <Card className="text-center">
           <p className="text-mute">Pass the screen to</p>
-          <p className="mt-1 text-4xl font-extrabold">{active.name}</p>
+          <p className="mt-1 display text-4xl">{active.name}</p>
           <p className="text-mute">
             {n[active.side]}, {ROLE_LABEL[active.role]}
           </p>
@@ -101,9 +101,9 @@ export default function Screen3({ s, update }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-[60px] z-10 rounded-xl border-2 border-accent bg-bg/95 p-4 backdrop-blur">
+      <div className="sticky top-[100px] z-10 border-2 border-accent bg-bg/95 p-4 backdrop-blur">
         <p className="text-sm font-semibold text-mute">Scoring as:</p>
-        <p className="text-3xl font-extrabold">
+        <p className="display text-3xl">
           {active.name} ({n[active.side]}, {ROLE_LABEL[active.role]})
         </p>
       </div>
@@ -131,7 +131,7 @@ export default function Screen3({ s, update }: Props) {
                       <button
                         key={t}
                         onClick={() => set(p.id, { evidence: t })}
-                        className={`min-h-12 rounded-lg px-3 py-2 text-left ${on ? "bg-accent text-accentink" : "border border-line bg-panel2 text-ink hover:border-mute"}`}
+                        className={`min-h-12 px-3 py-2 text-left ${on ? "bg-accent text-accentink" : "border border-line bg-panel2 text-ink hover:border-mute"}`}
                       >
                         <span className="block font-bold">{EVIDENCE[t].name}</span>
                         <span className={`block text-sm ${on ? "" : "text-mute"}`}>{EVIDENCE[t].question}</span>

@@ -6,6 +6,10 @@ import { analyse, fmt1, leaders, personComplete, shortName, type Analysis, type 
 import {
   EVIDENCE,
   EXPERIMENT_DAYS,
+  EXPERIMENT_TITLE,
+  GENERIC_PILOT_TITLE,
+  PILOT_TITLES,
+  SPREAD_PILOT_TITLE,
   GENERIC_PILOT,
   GENERIC_TEST,
   PILOT_REVIEW_DAYS,
@@ -61,7 +65,8 @@ export interface Finding {
   clash: ClashSummary | null; // null for R0 and R3: no ranking is shown
   theory?: keyof typeof THEORY;
   verdict: { withheld: boolean; text: string };
-  next: { action: string; review: string };
+  next: { title: string; action: string; review: string };
+  kicker: string; // "Leaders flagged deadlines · Biggest gap: decision approvals"
   doNotIntegrate: string;
   trace: RuleCheck[];
   analysis: Analysis;
@@ -112,7 +117,8 @@ export function missingInputs(s: QuorumState): MissingItem[] {
 export function predictionVerdict(a: Analysis, s: QuorumState): string {
   const L = a.leaders;
   const n = L.length;
-  if (!n || !a.top) return "No leader predictions to compare.";
+  if (!n) return "No leader predictions to compare.";
+  if (!a.top) return "The two companies scored every practice the same, so there is no clash to check the predictions against.";
   const short = (id: string) => shortName(s.practices.find((p) => p.id === id)!);
   const firstText = listAnd(a.firstIds.map(short));
   const rankVerb = a.firstIds.length > 1 ? "would tie for first" : "would rank first";
@@ -121,8 +127,10 @@ export function predictionVerdict(a: Analysis, s: QuorumState): string {
   const common = a.topTwoIds.filter((id) => L.every((l) => l.picks.some((p) => p.practice.id === id)));
   let s1: string;
   if (common.length) {
-    const who = n === 1 ? L[0].leader.name : n === 2 ? "Both leaders" : `All ${word(n)} leaders`;
-    s1 = `${who} included ${listAnd(common.map(short))} in ${n === 1 ? "their" : "their"} top two.`;
+    s1 =
+      n === 1
+        ? `${L[0].leader.name} picked ${listAnd(common.map(short))}, which ${common.length > 1 ? "are" : "is"} in the actual top two.`
+        : `${n === 2 ? "Both leaders" : `All ${word(n)} leaders`} included ${listAnd(common.map(short))} in their top two.`;
   } else if (L.some((l) => l.inTopTwo > 0)) {
     s1 = L.map((l) => `${l.leader.name} had ${word(l.inTopTwo)} of two picks in the actual top two`).join("; ") + ".";
   } else {
@@ -149,6 +157,24 @@ export function predictionVerdict(a: Analysis, s: QuorumState): string {
 }
 
 export function decide(s: QuorumState, now = new Date()): Finding {
+  const f = decideCore(s, now);
+  const flagged = listAnd(f.analysis.mostPicked.map(shortName));
+  const leadersPart = flagged ? `Leaders flagged ${flagged}` : "No leader predictions";
+  const first = f.analysis.firstIds.map((id) => shortName(s.practices.find((p) => p.id === id)!));
+  const gapPart =
+    f.rule === "R0"
+      ? "Biggest gap: not measured yet"
+      : f.rule === "R3"
+      ? "Biggest gap: not ranked - mostly assumed"
+      : f.rule === "R2" || !first.length
+      ? "No single biggest gap"
+      : `Biggest gap: ${listAnd(first)}`;
+  return { ...f, kicker: `${leadersPart} · ${gapPart}` };
+}
+
+const pilotTitle = (p: { id: string; short?: string; name: string }) => PILOT_TITLES[p.id] ?? GENERIC_PILOT_TITLE(shortName(p as never));
+
+function decideCore(s: QuorumState, now: Date): Omit<Finding, "kicker"> {
   const a = analyse(s);
   const n = names(s);
   const trace: RuleCheck[] = [];
@@ -167,7 +193,7 @@ export function decide(s: QuorumState, now = new Date()): Finding {
       missing,
       clash: null,
       verdict: { withheld: true, text: "Predictions stay sealed until every input is in." },
-      next: { action: "Fill every missing item listed above, then reveal again.", review: `Re-run this by ${dayFromNow(EXPERIMENT_DAYS, now)}.` },
+      next: { title: "Fill the missing inputs", action: "Fill every missing item listed above, then reveal again.", review: `Re-run this by ${dayFromNow(EXPERIMENT_DAYS, now)}.` },
       doNotIntegrate: "Do not merge any team, standardise any process or announce an integration plan until every missing item above is filled.",
     };
 
@@ -207,7 +233,7 @@ export function decide(s: QuorumState, now = new Date()): Finding {
         withheld: true,
         text: "Accuracy verdict withheld. Most participants were unsure about the largest gap, so Quorum cannot yet say which predictions were right.",
       },
-      next: { action: test, review: `Review the observations on ${by}, then re-run Quorum.` },
+      next: { title: EXPERIMENT_TITLE, action: test, review: `Review the observations on ${by}, then re-run Quorum.` },
       doNotIntegrate: `Do not standardise, merge or announce a common rule for ${shortName(top.practice)} until the experiment has a result.`,
     };
   }
@@ -240,6 +266,12 @@ export function decide(s: QuorumState, now = new Date()): Finding {
     };
   };
 
+  const firstShorts = a.firstIds.map((id) => shortName(s.practices.find((p) => p.id === id)!));
+  const biggest = (sh: string) =>
+    firstShorts.length > 1 ? `The biggest reported differences are ${listAnd(firstShorts)}, tied.` : `The biggest reported difference is ${sh}.`;
+  const tieNote = (sh: string) =>
+    firstShorts.length > 1 ? `${cap(listAnd(firstShorts))} are tied for first. Start with ${sh}, then run the same kind of pilot on the other.` : "";
+
   const pilotReview = `Review the results on ${dayFromNow(PILOT_REVIEW_DAYS, now)}, or sooner if two people from either side resign.`;
 
   // R4 EVIDENCE-BASED FINDING
@@ -256,12 +288,12 @@ export function decide(s: QuorumState, now = new Date()): Finding {
       rule: "R4",
       title: RULES.R4.title,
       headline: `Run a pilot on ${sh} before merging any team.`,
-      reason: `The biggest reported difference is ${sh}, and most participants based their rating on evidence or experience, not on assumption.`,
-      details: [pair].filter(Boolean),
-      clash: clashFor(top, `The biggest reported difference is ${sh}.`, true),
+      reason: `${biggest(sh).replace(/\.$/, "")}, and most participants based their rating on evidence or experience, not on assumption.`,
+      details: [tieNote(sh), pair].filter(Boolean),
+      clash: clashFor(top, biggest(sh), true),
       theory: "evidenceBased",
       verdict,
-      next: { action: top.practice.pilot ?? GENERIC_PILOT(top.practice.name), review: pilotReview },
+      next: { title: pilotTitle(top.practice), action: top.practice.pilot ?? GENERIC_PILOT(top.practice.name), review: pilotReview },
       doNotIntegrate: `Do not standardise ${sh} across both companies, or announce the integration timeline, until the pilot has been reviewed.`,
     };
   }
@@ -276,10 +308,10 @@ export function decide(s: QuorumState, now = new Date()): Finding {
       title: RULES.R1.title,
       headline: `Address ${sh} before integrating anything else.`,
       reason: `${cap(sh)} is the biggest reported difference, but the ratings mix evidence, estimates and guesses. This is where the cost lands first.`,
-      details: [pair, evLine].filter(Boolean),
-      clash: clashFor(top, `The biggest reported difference is ${sh}.`, true),
+      details: [tieNote(sh), pair, evLine].filter(Boolean),
+      clash: clashFor(top, biggest(sh), true),
       verdict,
-      next: { action: top.practice.pilot ?? GENERIC_PILOT(top.practice.name), review: pilotReview },
+      next: { title: pilotTitle(top.practice), action: top.practice.pilot ?? GENERIC_PILOT(top.practice.name), review: pilotReview },
       doNotIntegrate: `Do not merge teams that depend on ${sh}, or announce a common process for it, until both sides agree how it will work.`,
     };
   }
@@ -300,7 +332,7 @@ export function decide(s: QuorumState, now = new Date()): Finding {
       ? clashFor(top, `No single practice dominates. The differences are spread across ${listAnd(three.map((x) => shortName(x.practice)))}.`, false)
       : null,
     verdict: { withheld: false, text: top ? `${verdict.text} No single practice dominates, so this ranking is weak.` : verdict.text },
-    next: { action: SPREAD_PILOT, review: `Re-run Quorum on ${dayFromNow(28, now)} (after four weeks), or sooner if two people from either side resign.` },
+    next: { title: SPREAD_PILOT_TITLE, action: SPREAD_PILOT, review: `Re-run Quorum on ${dayFromNow(28, now)} (after four weeks), or sooner if two people from either side resign.` },
     doNotIntegrate: "Do not announce a single fix or a full integration date: no one practice explains the difference.",
   };
 }

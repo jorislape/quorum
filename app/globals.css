@@ -1,23 +1,28 @@
 @import "tailwindcss";
 
+/* Editorial evidence brief: paper, ink, one accent. */
 @theme {
-  --color-bg: #0b0d11;
-  --color-panel: #141820;
-  --color-panel2: #1b2029;
-  --color-line: #2b323e;
-  --color-ink: #f4f6f9;
-  --color-mute: #a7b0be;
-  --color-dim: #6b7484;
-  --color-accent: #f6b73c;
-  --color-accentink: #1a1204;
+  --color-bg: #f4efe6;
+  --color-panel: #fbf8f2;
+  --color-panel2: #ece5d8;
+  --color-line: #d3c9b8;
+  --color-ink: #16130f;
+  --color-mute: #4d4840;
+  --color-dim: #6f685c;
+  --color-accent: #c2361b;
+  --color-accentink: #ffffff;
+  --color-markA: #16130f;
+  --color-markB: #c2361b;
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-serif: var(--font-geist-serif-regular), Georgia, "Times New Roman", serif;
 }
 
 html { background: var(--color-bg); color: var(--color-ink); }
-body { font-size: 17px; line-height: 1.5; }
+body { font-size: 17px; line-height: 1.55; }
 .num { font-variant-numeric: tabular-nums; }
 .stat { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-h1, h2, .tracking-tight { letter-spacing: -0.02em; }
+.display { font-family: var(--font-serif); font-weight: 400; letter-spacing: -0.015em; line-height: 1.08; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
 input, textarea, select { font-size: 16px; }
 ::selection { background: var(--color-accent); color: var(--color-accentink); }

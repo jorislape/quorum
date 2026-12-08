@@ -21,7 +21,7 @@ export default function Screen2({ s, update }: Props) {
   const n = names(s);
 
   const status = (
-    <div className="rounded-xl border border-line bg-panel p-4">
+    <div className="border border-line bg-panel p-4">
       <p className="num text-xl font-extrabold">
         {filed.length} of {ls.length} leaders have filed a prediction
       </p>
@@ -42,7 +42,7 @@ export default function Screen2({ s, update }: Props) {
       <div className="space-y-6">
         {status}
         <Card>
-          <p className="text-2xl font-extrabold">All predictions are sealed. Nobody can see them until the reveal.</p>
+          <p className="display text-3xl">All predictions are sealed. Nobody can see them until the reveal.</p>
           <div className="mt-4 flex justify-end">
             <Button onClick={() => update({ step: 3 })}>Start scoring</Button>
           </div>
@@ -57,7 +57,7 @@ export default function Screen2({ s, update }: Props) {
         {status}
         <Card className="text-center">
           <p className="text-mute">Leaders only. Pass the screen to</p>
-          <p className="mt-1 text-4xl font-extrabold">{active.name}</p>
+          <p className="mt-1 display text-4xl">{active.name}</p>
           <p className="text-mute">
             {ROLE_LABEL.LEADER}, {n[active.side]}
           </p>
@@ -86,9 +86,9 @@ export default function Screen2({ s, update }: Props) {
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-[60px] z-10 rounded-xl border-2 border-accent bg-bg/95 p-4 backdrop-blur">
+      <div className="sticky top-[100px] z-10 border-2 border-accent bg-bg/95 p-4 backdrop-blur">
         <p className="text-sm font-semibold text-mute">Predicting as:</p>
-        <p className="text-3xl font-extrabold">
+        <p className="display text-3xl">
           {active.name} ({n[active.side]}, {ROLE_LABEL.LEADER})
         </p>
       </div>
@@ -106,7 +106,7 @@ export default function Screen2({ s, update }: Props) {
                 key={p.id}
                 disabled={full}
                 onClick={() => toggle(p.id)}
-                className={`min-h-12 rounded-lg border-2 px-4 py-3 text-left text-lg font-semibold ${
+                className={`min-h-12 border-2 px-4 py-3 text-left text-lg font-semibold ${
                   on ? "border-accent bg-panel2 text-accent" : "border-line bg-panel text-ink disabled:text-dim"
                 }`}
               >

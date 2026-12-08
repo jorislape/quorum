@@ -18,7 +18,7 @@ export default function Screen1({ s, update }: Props) {
   return (
     <div className="space-y-6">
       {locked && (
-        <p className="rounded-lg border border-accent p-3 font-semibold text-accent">
+        <p className="border border-accent p-3 font-semibold text-accent">
           Predictions or scores are already in. People and practices are locked so the evidence stays comparable.
         </p>
       )}
@@ -41,7 +41,7 @@ export default function Screen1({ s, update }: Props) {
         </p>
         <div className="space-y-3">
           {s.people.map((p, i) => (
-            <div key={p.id} className="grid grid-cols-2 gap-2 rounded-lg bg-panel2 p-3 sm:grid-cols-[1.4fr_1fr_1fr_auto]">
+            <div key={p.id} className="grid grid-cols-2 gap-2 bg-panel2 p-3 sm:grid-cols-[1.4fr_1fr_1fr_auto]">
               <input className={`${inputCls} col-span-2 sm:col-span-1`} disabled={locked} placeholder={`Name ${i + 1}`} value={p.name} onChange={(e) => setPerson(p.id, { name: e.target.value })} />
               <select className={inputCls} disabled={locked} value={p.side} onChange={(e) => setPerson(p.id, { side: e.target.value as Side })} aria-label="Company">
                 <option value="A">{s.companyA || SIDE_LABEL.A}</option>
@@ -78,7 +78,7 @@ export default function Screen1({ s, update }: Props) {
         </p>
         <div className="space-y-3">
           {s.practices.map((p, i) => (
-            <div key={p.id} className="space-y-2 rounded-lg bg-panel2 p-3">
+            <div key={p.id} className="space-y-2 bg-panel2 p-3">
               <input className={`${inputCls} font-semibold`} disabled={locked} placeholder={`Practice ${i + 1}`} value={p.name} onChange={(e) => setPractice(p.id, { name: e.target.value, short: undefined, pilot: undefined, test: undefined })} />
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="flex items-center gap-2">

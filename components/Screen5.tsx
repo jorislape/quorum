@@ -58,11 +58,11 @@ export default function Screen5({ s, f, update }: Props) {
       <div className="space-y-6">
         <Card className="border-2 border-accent">
           <p className="text-sm font-bold uppercase tracking-wider text-accent">Record not final</p>
-          <p id="owner-gate-msg" role="alert" className="mt-2 text-3xl font-extrabold leading-tight">
+          <p id="owner-gate-msg" role="alert" className="mt-2 display text-3xl leading-tight">
             {OWNER_REQUIRED}
           </p>
           <p className="mt-2 text-lg text-mute">{OWNER_REQUIRED_RECORD}</p>
-          <p className="mt-4 rounded-lg bg-panel2 p-3">
+          <p className="mt-4 bg-panel2 p-3">
             <span className="font-semibold">Next step: </span>
             {step.action}
           </p>
@@ -72,7 +72,7 @@ export default function Screen5({ s, f, update }: Props) {
               id="owner-gate"
               autoFocus
               aria-describedby="owner-gate-msg"
-              className="w-full rounded-lg border-2 border-accent bg-bg px-3 py-3 text-lg text-ink focus:outline-none"
+              className="w-full border-2 border-accent bg-bg px-3 py-3 text-lg text-ink focus:outline-none"
               value=""
               onChange={(e) => e.target.value && update({ nextOwnerId: e.target.value })}
             >
@@ -99,7 +99,7 @@ export default function Screen5({ s, f, update }: Props) {
         <p className="mt-2 text-mute">
           {n.A} and {n.B}
         </p>
-        <p className="mt-2 text-3xl font-extrabold leading-tight">{f.headline}</p>
+        <p className="mt-2 display text-3xl leading-tight">{f.headline}</p>
         <p className="mt-2 text-lg">{f.reason}</p>
         <dl className="mt-4">
           {c ? (
@@ -149,8 +149,8 @@ export default function Screen5({ s, f, update }: Props) {
         <ul className="space-y-2">
           {s.people.map((p) => (
             <li key={p.id}>
-              <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg bg-panel2 px-3 py-2">
-                <input type="checkbox" className="h-6 w-6 accent-[#f6b73c]" checked={!!s.acks[p.id]} onChange={() => toggleAck(p.id)} />
+              <label className="flex min-h-12 cursor-pointer items-center gap-3 bg-panel2 px-3 py-2">
+                <input type="checkbox" className="h-6 w-6 accent-[#c2361b]" checked={!!s.acks[p.id]} onChange={() => toggleAck(p.id)} />
                 <span className="flex-1 font-semibold">
                   {p.name}{" "}
                   <span className="font-normal text-mute">
@@ -169,7 +169,7 @@ export default function Screen5({ s, f, update }: Props) {
       <Reveal>
       <Card>
         <H2>Copy for the group chat</H2>
-        <pre id="chat-copy" className="num whitespace-pre-wrap rounded-lg bg-bg p-3 font-sans text-[15px]">
+        <pre id="chat-copy" className="num whitespace-pre-wrap bg-bg p-3 font-sans text-[15px]">
           {text}
         </pre>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
@@ -189,7 +189,7 @@ export default function Screen5({ s, f, update }: Props) {
         <Button variant="outline" className="mt-3" onClick={share}>
           {copied === "link" ? "Link copied" : "Copy share link"}
         </Button>
-        {link && <p className="mt-3 break-all rounded-lg bg-bg p-3 text-sm text-mute">{link}</p>}
+        {link && <p className="mt-3 break-all bg-bg p-3 text-sm text-mute">{link}</p>}
         {copied === "fail" && <p className="mt-2 text-sm text-accent">Copy was blocked by the browser. Select the text above and copy it.</p>}
       </Card>
       </Reveal>
