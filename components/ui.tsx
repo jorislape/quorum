@@ -80,3 +80,44 @@ export function Blocked({ items }: { items: string[] }) {
     </ul>
   );
 }
+
+/** A 1-5 row of big tap targets with both ends named. */
+export function ScaleRow({
+  label,
+  value,
+  onChange,
+  low,
+  high,
+}: {
+  label: string;
+  value?: number;
+  onChange: (v: number) => void;
+  low: string;
+  high: string;
+}) {
+  return (
+    <div>
+      <p className="mb-1 text-sm font-bold uppercase tracking-wider text-mute">{label}</p>
+      <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={label}>
+        {[1, 2, 3, 4, 5].map((v) => {
+          const on = value === v;
+          return (
+            <button
+              key={v}
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(v)}
+              className={`num min-h-12 rounded-lg text-xl font-bold ${on ? "bg-accent text-accentink" : "border border-line bg-panel2 text-ink hover:border-mute"}`}
+            >
+              {v}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-1 flex justify-between gap-3 text-sm text-mute">
+        <span>1 = {low}</span>
+        <span className="text-right">5 = {high}</span>
+      </div>
+    </div>
+  );
+}

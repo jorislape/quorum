@@ -1,20 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { decide } from "@/lib/decision";
+import { decide, names } from "@/lib/decision";
 import { sampleState } from "@/lib/sample";
+import { leaders } from "@/lib/scoring";
 import { clearLocal, decodeState, emptyState, loadLocal, saveLocal, SHARE_PARAM, uid } from "@/lib/state";
-import { CONDITIONS, MODEL_MAP } from "@/lib/theory";
-import type { Condition, QuorumState } from "@/lib/types";
-import Screen1 from "./Screen1";
-import Screen2, { setupBlockers } from "./Screen2";
+import { DEFAULT_PRACTICES, MODEL_MAP } from "@/lib/theory";
+import type { QuorumState, SampleVariant } from "@/lib/types";
+import Screen1, { setupBlockers } from "./Screen1";
+import Screen2 from "./Screen2";
 import Screen3 from "./Screen3";
 import Screen4 from "./Screen4";
 import Screen5 from "./Screen5";
-import { browserZone } from "./time";
 import { Button } from "./ui";
 
-const STEPS = ["Classify", "Set up", "Score", "The read", "Record"] as const;
+const STEPS = ["Set up", "Leaders predict", "Everyone scores", "The read", "Record"] as const;
 
 export default function QuorumApp() {
   const [s, setS] = useState<QuorumState>(emptyState);
@@ -44,37 +44,29 @@ export default function QuorumApp() {
     });
   }, []);
 
-  const d = useMemo(() => decide(s), [s]);
+  const f = useMemo(() => decide(s), [s]);
 
   const reachable = (i: number): boolean => {
     if (i === 1) return true;
-    if (i === 2) return s.decisionType === "NONPROGRAMMED" && !!s.question.trim() && !!s.condition;
-    if (i === 3) return reachable(2) && setupBlockers(s).length === 0;
+    if (i === 2) return setupBlockers(s).length === 0;
+    if (i === 3) return reachable(2) && leaders(s).every((l) => !!s.predictions[l.id]?.lockedAt);
     return s.revealed;
   };
 
-  const loadSample = (variant: "R1" | "R4" = "R1", condition: Condition = "RISK") => setS(sampleState(variant, condition));
+  const loadSample = (variant: SampleVariant = "R4") => setS(sampleState(variant));
 
-  const startNew = () => {
-    const tz = browserZone();
+  const startNew = () =>
     setS({
       ...emptyState(),
       step: 1,
-      members: [
-        { id: uid(), name: "", country: "", timezone: tz },
-        { id: uid(), name: "", country: "", timezone: tz },
+      people: [
+        { id: uid(), name: "", side: "A", role: "LEADER" },
+        { id: uid(), name: "", side: "A", role: "STAFF" },
+        { id: uid(), name: "", side: "B", role: "LEADER" },
+        { id: uid(), name: "", side: "B", role: "STAFF" },
       ],
-      options: [
-        { id: uid(), name: "", description: "" },
-        { id: uid(), name: "", description: "" },
-      ],
-      criteria: [
-        { id: uid(), name: "", weight: 0 },
-        { id: uid(), name: "", weight: 0 },
-        { id: uid(), name: "", weight: 0 },
-      ],
+      practices: DEFAULT_PRACTICES.map((p) => ({ ...p })),
     });
-  };
 
   if (!ready) return <main className="min-h-dvh" />;
 
@@ -85,27 +77,28 @@ export default function QuorumApp() {
           Quorum<span className="text-accent">.</span>
         </p>
         <p className="mt-4 text-xl text-mute">
-          One big decision. Hidden scores, so every voice counts. A record everyone acknowledges.
+          Two companies merge. Find out where their cultures will clash - with evidence, before it costs too much.
         </p>
-        <p className="mt-2 text-mute">Use it on one shared screen during a call. Take turns.</p>
+        <p className="mt-2 text-mute">Leaders predict first. Then everyone scores in private. Use it on one shared screen and take turns.</p>
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
           <Button onClick={() => loadSample()} className="text-lg">
-            Load sample decision
+            Load sample merger
           </Button>
           <Button variant="outline" onClick={startNew} className="text-lg">
-            Start a new decision
+            Start a new merger
           </Button>
         </div>
         {saved && saved.step > 0 && (
           <Button variant="ghost" className="mt-3 self-start px-0 underline" onClick={() => setS(saved)}>
-            Continue saved decision{saved.question ? `: "${saved.question.slice(0, 50)}"` : ""}
+            Continue saved merger{saved.companyA ? `: ${saved.companyA} and ${saved.companyB}` : ""}
           </Button>
         )}
         <p className="mt-10 text-sm text-dim">No login. No server. Everything stays in this browser or in the share link.</p>
       </main>
     );
 
-  const showChip = s.decisionType === "NONPROGRAMMED" && s.condition;
+  const n = names(s);
+  const showChip = !!(s.companyA.trim() && s.companyB.trim());
 
   return (
     <div className="min-h-dvh">
@@ -115,13 +108,8 @@ export default function QuorumApp() {
             Quorum<span className="text-accent">.</span>
           </button>
           {showChip && (
-            <span
-              className={`rounded-full px-3 py-1 text-sm font-extrabold uppercase tracking-wider ${
-                s.condition === "UNCERTAINTY" ? "border-2 border-accent text-accent" : "bg-accent text-accentink"
-              }`}
-              title={CONDITIONS[s.condition!].definition}
-            >
-              {CONDITIONS[s.condition!].name}
+            <span className="truncate rounded-full border-2 border-accent px-3 py-1 text-sm font-bold text-accent">
+              A {n.A} / B {n.B}
             </span>
           )}
         </div>
@@ -150,12 +138,11 @@ export default function QuorumApp() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-6">
-        {s.question && s.step > 1 && <p className="mb-4 text-lg font-semibold text-mute">{s.question}</p>}
         {s.step === 1 && <Screen1 s={s} update={update} />}
         {s.step === 2 && <Screen2 s={s} update={update} />}
         {s.step === 3 && <Screen3 s={s} update={update} />}
-        {s.step === 4 && <Screen4 s={s} d={d} update={update} onSample={loadSample} />}
-        {s.step === 5 && <Screen5 s={s} d={d} update={update} />}
+        {s.step === 4 && <Screen4 s={s} f={f} update={update} onSample={loadSample} />}
+        {s.step === 5 && <Screen5 s={s} f={f} update={update} />}
 
         <footer className="mt-12 border-t border-line pt-6 text-sm text-dim">
           <p className="mb-2 font-semibold text-mute">Course models in this app</p>
@@ -169,7 +156,7 @@ export default function QuorumApp() {
           <div className="mt-6">
             {confirmReset ? (
               <span className="flex flex-wrap items-center gap-3">
-                Clear this decision from this browser?
+                Clear this merger from this browser?
                 <Button
                   variant="outline"
                   onClick={() => {
