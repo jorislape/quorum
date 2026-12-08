@@ -178,10 +178,10 @@ export const NEXT_STEP_CAPTION = "A pilot the team can run, with one owner and a
 
 /* ---------- Every model and the screen it lives on (app footer and README) ---------- */
 export const MODEL_MAP: { model: string; screen: string }[] = [
-  { model: THEORY.overconfidence.name, screen: "Screen 2 - Leaders predict; Screen 4 (b) - the overconfidence panel" },
-  { model: THEORY.groupthink.name, screen: "Screen 3 - Everyone scores (hidden, one at a time)" },
-  { model: THEORY.uncertainty.name, screen: "Screen 3 - evidence tag per practice; Screen 4 (c) - evidence condition" },
-  { model: THEORY.experiments.name, screen: "Screen 4 (d) - the R3 experiment card" },
-  { model: THEORY.evidenceBased.name, screen: "Screen 4 (d) - the R4 finding" },
-  { model: THEORY.escalation.name, screen: "Screen 4 (d) and Screen 5 - the revisit trigger" },
+  { model: THEORY.overconfidence.name, screen: "Screen 2 - Predict (sealed predictions); Screen 4 (b) - predictions against the evidence" },
+  { model: THEORY.groupthink.name, screen: "Screen 3 - Score (hidden, one person at a time)" },
+  { model: THEORY.uncertainty.name, screen: "Screen 3 - evidence tag per practice; Screen 4 (c) - what the ratings were based on" },
+  { model: THEORY.experiments.name, screen: "Screen 4 (a) - when most ratings are assumed, the experiment replaces the ranking" },
+  { model: THEORY.evidenceBased.name, screen: "Screen 4 (a) - what the ratings were based on; Screen 4 (d) - the pilot" },
+  { model: THEORY.escalation.name, screen: "Screen 4 (d) and Screen 5 - every next step has an owner and a review date" },
 ];
