@@ -174,6 +174,8 @@ export const RULES = {
   R3: { code: "R3", name: "TOO UNCERTAIN TO RANK", title: "Too uncertain to rank" },
   R4: { code: "R4", name: "EVIDENCE-BASED FINDING", title: "Evidence-based finding" },
 } as const;
+export const OWNER_REQUIRED = "Choose who will run this next step.";
+export const OWNER_REQUIRED_RECORD = "The record is not final until someone owns the next step. Choose an owner to unlock the record, the group-chat copy and the share link.";
 export const NEXT_STEP_CAPTION = "A pilot the team can run, with one owner and a date to look at the results again.";
 
 /* ---------- Every model and the screen it lives on (app footer and README) ---------- */

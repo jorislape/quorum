@@ -1,12 +1,15 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { names, type Finding } from "@/lib/decision";
+import { hasOwner } from "@/lib/record";
 import {
   CLASH_CAVEAT,
   CLASH_FORMULA,
   ENGINE_ORDER_NOTE,
   EVIDENCE,
   NEXT_STEP_CAPTION,
+  OWNER_REQUIRED,
   REVISIT_CAPTION,
   RULES,
   THEORY,
@@ -255,6 +258,18 @@ function EvidencePanel({ f }: { f: Finding }) {
 }
 
 function FindingCard({ s, f, update }: { s: QuorumState; f: Finding; update: Props["update"] }) {
+  const ownerRef = useRef<HTMLSelectElement>(null);
+  const [ownerError, setOwnerError] = useState(false);
+  const writeRecord = () => {
+    if (!hasOwner(s)) {
+      // Keep every edit; just send the user to the missing field.
+      setOwnerError(true);
+      ownerRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      ownerRef.current?.focus({ preventScroll: true });
+      return;
+    }
+    update({ step: 5 });
+  };
   const action = s.nextAction || f.next.action;
   const review = s.revisitTrigger || f.next.review;
   const reviewOk = /\d/.test(review);
@@ -298,8 +313,19 @@ function FindingCard({ s, f, update }: { s: QuorumState; f: Finding; update: Pro
           <textarea id="action" rows={3} className={`${inputCls} mt-1 text-lg`} value={action} onChange={(e) => update({ nextAction: e.target.value })} />
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="block">
-              <span className="mb-1 block text-sm font-semibold text-mute">Owner</span>
-              <select className={inputCls} value={s.nextOwnerId ?? ""} onChange={(e) => update({ nextOwnerId: e.target.value || undefined })}>
+              <span className="mb-1 block text-sm font-semibold text-mute">Owner (required)</span>
+              <select
+                id="owner"
+                ref={ownerRef}
+                aria-invalid={ownerError}
+                aria-describedby={ownerError ? "owner-error" : undefined}
+                className={`${inputCls} ${ownerError ? "border-2 border-accent" : ""}`}
+                value={s.nextOwnerId ?? ""}
+                onChange={(e) => {
+                  update({ nextOwnerId: e.target.value || undefined });
+                  if (e.target.value) setOwnerError(false);
+                }}
+              >
                 <option value="">Choose an owner</option>
                 {s.people.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -307,6 +333,11 @@ function FindingCard({ s, f, update }: { s: QuorumState; f: Finding; update: Pro
                   </option>
                 ))}
               </select>
+              {ownerError && (
+                <span id="owner-error" role="alert" className="mt-1 block text-sm font-bold text-accent">
+                  {OWNER_REQUIRED}
+                </span>
+              )}
             </label>
             <label className="block">
               <span className="mb-1 block text-sm font-semibold text-mute">Review date or trigger</span>
@@ -353,7 +384,7 @@ function FindingCard({ s, f, update }: { s: QuorumState; f: Finding; update: Pro
 
       {!isR0 && (
         <div className="mt-5 flex justify-end">
-          <Button onClick={() => update({ step: 5 })}>Write the record</Button>
+          <Button onClick={writeRecord}>Write the record</Button>
         </div>
       )}
     </section>

@@ -5,6 +5,11 @@ import { names, type Finding } from "./decision";
 import { CHAT_COPY_MAX_CHARS } from "./theory";
 import type { QuorumState } from "./types";
 
+/** The record can be finalised, copied or shared only when the next step has an owner who is a participant. */
+export function hasOwner(s: QuorumState) {
+  return !!s.nextOwnerId && s.people.some((p) => p.id === s.nextOwnerId);
+}
+
 export function nextStep(s: QuorumState, f: Finding) {
   const owner = s.people.find((p) => p.id === s.nextOwnerId);
   return {

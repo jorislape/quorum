@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { names, type Finding } from "@/lib/decision";
-import { chatCopy, nextStep } from "@/lib/record";
+import { chatCopy, hasOwner, nextStep } from "@/lib/record";
 import { encodeState, SHARE_PARAM } from "@/lib/state";
-import { ACK_CAPTION, CHAT_COPY_CAPTION, CHAT_COPY_MAX_CHARS, REVISIT_CAPTION, ROLE_LABEL } from "@/lib/theory";
+import { ACK_CAPTION, CHAT_COPY_CAPTION, CHAT_COPY_MAX_CHARS, OWNER_REQUIRED, OWNER_REQUIRED_RECORD, REVISIT_CAPTION, ROLE_LABEL } from "@/lib/theory";
 import type { QuorumState } from "@/lib/types";
 import { browserZone, formatIn } from "./time";
 import { Button, Caption, Card, H2 } from "./ui";
@@ -51,6 +51,45 @@ export default function Screen5({ s, f, update }: Props) {
     setLink(url);
     setCopied((await copy(url)) ? "link" : "fail");
   };
+
+  // Gate: no owner, no final record. Nothing below (acknowledgements, chat copy, share link) renders.
+  if (!hasOwner(s))
+    return (
+      <div className="space-y-6">
+        <Card className="border-2 border-accent">
+          <p className="text-sm font-bold uppercase tracking-wider text-accent">Record not final</p>
+          <p id="owner-gate-msg" role="alert" className="mt-2 text-3xl font-extrabold leading-tight">
+            {OWNER_REQUIRED}
+          </p>
+          <p className="mt-2 text-lg text-mute">{OWNER_REQUIRED_RECORD}</p>
+          <p className="mt-4 rounded-lg bg-panel2 p-3">
+            <span className="font-semibold">Next step: </span>
+            {step.action}
+          </p>
+          <label className="mt-4 block">
+            <span className="mb-1 block text-sm font-semibold text-mute">Owner (required)</span>
+            <select
+              id="owner-gate"
+              autoFocus
+              aria-describedby="owner-gate-msg"
+              className="w-full rounded-lg border-2 border-accent bg-bg px-3 py-3 text-lg text-ink focus:outline-none"
+              value=""
+              onChange={(e) => e.target.value && update({ nextOwnerId: e.target.value })}
+            >
+              <option value="">Choose an owner</option>
+              {s.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({n[p.side]})
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button variant="ghost" className="mt-3 px-0" onClick={() => update({ step: 4 })}>
+            Back to the read to edit the next step
+          </Button>
+        </Card>
+      </div>
+    );
 
   return (
     <div className="space-y-6">
