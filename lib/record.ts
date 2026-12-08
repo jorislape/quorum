@@ -21,7 +21,7 @@ export function chatCopy(s: QuorumState, d: Decision, trigger: string): string {
     "Weighted scores:",
     scores,
     `We will NOT: ${d.doNotYet.replace(/^Do not /, "")}`,
-    `Revisit: ${trigger}`,
+    trigger,
   ];
   const optional = [
     deadline && `Deadline: ${deadline}.`,
