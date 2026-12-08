@@ -109,11 +109,11 @@ function Overconfidence({ s, f }: { s: QuorumState; f: Finding }) {
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         {a.leaders.map((l) => (
           <div key={l.leader.id} className="rounded-lg bg-panel2 p-4">
-            <div className="flex items-baseline justify-between gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <p className="text-lg font-bold">
                 {l.leader.name} <span className="text-sm font-normal text-mute">({names(s)[l.leader.side]})</span>
               </p>
-              <p className="num text-sm text-mute">
+              <p className="num whitespace-nowrap text-sm text-mute">
                 confidence <span className="text-xl font-extrabold text-ink">{l.confidence ?? "-"}</span>/5
               </p>
             </div>
@@ -148,13 +148,14 @@ function EvidencePanel({ s, f }: { s: QuorumState; f: Finding }) {
       <H2 tag="c">Evidence condition</H2>
       <p className="mb-3 text-mute">How many raters said they have evidence, can estimate, or are assuming.</p>
       <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <table className="num w-full min-w-[340px] text-left">
+        <table className="num w-full table-fixed text-left">
           <thead>
             <tr className="border-b border-line text-sm text-mute">
               <th className="py-2 pr-2">Practice</th>
               {tags.map((t) => (
-                <th key={t} className="px-1 py-2 text-center" title={EVIDENCE[t].question}>
-                  {EVIDENCE[t].name.slice(0, 4)}.
+                <th key={t} className="w-12 px-1 py-2 text-center sm:w-24" title={EVIDENCE[t].question}>
+                  <span className="sm:hidden">{EVIDENCE[t].name.charAt(0)}</span>
+                  <span className="hidden sm:inline">{EVIDENCE[t].name}</span>
                 </th>
               ))}
             </tr>
@@ -162,7 +163,7 @@ function EvidencePanel({ s, f }: { s: QuorumState; f: Finding }) {
           <tbody>
             {f.analysis.stats.map((x) => (
               <tr key={x.practice.id} className={`border-b border-line last:border-0 ${x.uncertainFlag ? "text-accent" : ""}`}>
-                <td className="py-2 pr-2 font-semibold">
+                <td className="py-2 pr-2 font-semibold leading-snug">
                   {x.practice.name}
                   {x.uncertainFlag && <span className="block text-xs font-bold uppercase">Flag: {Math.round(x.uncertainPct)}% assuming</span>}
                 </td>
@@ -179,7 +180,10 @@ function EvidencePanel({ s, f }: { s: QuorumState; f: Finding }) {
       <ul className="mt-3 space-y-0.5 text-sm text-mute">
         {tags.map((t) => (
           <li key={t}>
-            <b className="text-ink">{EVIDENCE[t].name}:</b> {EVIDENCE[t].question}
+            <b className="text-ink">
+              <span className="sm:hidden">{EVIDENCE[t].name.charAt(0)} = </span>
+              {EVIDENCE[t].name}:
+            </b> {EVIDENCE[t].question}
           </li>
         ))}
       </ul>

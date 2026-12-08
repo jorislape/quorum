@@ -1,52 +1,52 @@
 # Quorum
 
-**Challenge code: I2**
+**Challenge code: I3 - When two company cultures meet**
 
-Quorum walks a remote, multilingual student start-up team through one big decision and produces a decision record everyone acknowledges. The team uses one shared screen (a call with screenshare) and takes turns.
+After a merger, two ways of working collide. Leaders decide quickly and confidently, and find out what the cultures clash on only later. Quorum helps a company find out early, with evidence, where two cultures will clash - before it costs too much.
 
 **Live link:** _add the Vercel URL here_
 
 | Field | |
 |---|---|
 | App name | Quorum |
-| Problem area | Group decision-making in remote, international teams |
-| User | A student start-up team working across countries and languages |
-| Problem | Big decisions happen in a group chat: messages are misread, the loudest voice wins, quiet members are not heard, and disagreement turns into conflict. |
+| Problem area | Post-merger culture integration |
+| User | Leaders and staff from two merging companies, on one shared screen |
+| Problem | Leaders confidently assume where the cultures will clash, integrate on that assumption, and discover the real clash only once it is expensive. |
 | Tools used | Next.js (App Router), TypeScript, Tailwind CSS, Vercel. No database, no auth, no AI calls. |
 
 ## How it works
 
-1. **Classify** - programmed or nonprogrammed; the question; certainty / risk / uncertainty; a deadline shown in every member's local time.
-2. **Set up** - 2-6 members, one devil's advocate, the four lenses, 2-4 options, 3-6 weighted criteria (must total 100%), then **lock criteria**.
-3. **Independent scoring** - one member at a time, scores hidden from everyone else. Reveal only when all have submitted.
-4. **The read** - decision matrix, expected value (or a refusal), where you actually disagree, the devil's advocate case, and one decision.
-5. **Decision record** - a one-pager, per-member acknowledgements, a plain-text copy for the group chat, and a share link.
+1. **Set up the merger** - two company names, 3-8 people (side A or B, leader or staff), 6-8 practices. Every practice has a named 1 and a named 5, so "culture" becomes measurable.
+2. **Leaders predict** - leaders only, one at a time, before anyone scores: the two practices they expect to clash most, and their confidence 1-5. Sealed until the reveal.
+3. **Everyone scores** - one person at a time, hidden from everyone else: how each practice works here today (1-5, both anchors shown), how much it matters (1-5), and the evidence behind the answer (certainty / risk / uncertainty).
+4. **The read** - the clash map, the overconfidence panel (predictions against the evidence), the evidence condition, and one finding.
+5. **The record** - a one-pager, acknowledgements per person, a plain-text copy for the group chat, and a share link.
 
-Click **Load sample decision** on the first screen for the demo: a team in Lithuania, Portugal, Poland and Germany deciding where to launch. Two switches on screen 4 move it between the three demo states: R1 (team split on "Speed to launch"), R4 (commit), and Uncertainty (expected value refused).
+Click **Load sample merger** for the demo: Kodas, a 20-person Lithuanian software company, acquired by Brenner Software, a German firm. Both leaders predicted "how deadlines are treated" with confidence 4; the real clash is "how decisions get approved" at 72%. Three switches on screen 4 show R4 (evidence-based finding), R3 (the top practice is assumed, so the app refuses and issues an experiment) and R2 (gaps are flat).
 
 ## The engine
 
 Every output comes from explicit rules in pure TypeScript. No AI anywhere.
 
 - `lib/theory.ts` - every model name, definition, threshold and threshold label.
-- `lib/scoring.ts` - computes means, weighted totals, spreads, disagreement shares, expected value. Missing data is `null` ("not scored"), never 0.
-- `lib/decision.ts` - applies the rules, first match wins: **R0** not ready, **R1** settle the criterion first, **R2** criteria do not discriminate, **R3** commit provisionally, **R4** commit. Imports no UI.
-- `components/` - renders. The decision card shows which rules were checked and why ("why you got this result").
+- `lib/scoring.ts` - gap = |mean A - mean B|, weighted clash = gap x mean importance, share = weighted clash / total. Evidence counts per practice. Missing data is `null` ("not scored"), never 0.
+- `lib/decision.ts` - first match wins: **R0** not ready, **R3** too uncertain to rank, **R4** evidence-based finding, **R1** one clash dominates, **R2** broadly spread. Imports no UI.
+- `components/` - renders. The finding card shows every rule checked and why ("why you got this result").
 
-Thresholds: `CLEAR_MARGIN = 15`, `TIE_BAND = 7`, `CONCENTRATION = 40`, `MATERIAL_WEIGHT = 20`, `MIN_MEMBERS = 2`, `MIN_CRITERIA = 3`. A lead between 7% and 15% is real but not clear, so it is handled as R3 (commit provisionally, confirm the lead first).
+Thresholds: `MIN_PER_SIDE = 2`, `MIN_PRACTICES = 5`, `CONCENTRATION = 40`, `MATERIAL_IMPORTANCE = 3.5`, `UNCERTAIN_MAJORITY = 50`.
+
+R3 is checked before anything is ranked. R4 is checked before R1: a dominant clash (40%+ share, importance 3.5+) whose raters mostly tag it CERTAINTY or RISK (50%+) gets one committed action; a dominant clash with mixed evidence can only be named as the place to start (R1).
 
 ## The course model inside the app
 
 | Model | Where the user sees it |
 |---|---|
-| Programmed vs nonprogrammed decisions | Screen 1 (a): two cards with definitions. Programmed stops the flow: write the rule, name an owner, finish. |
-| Certainty, risk and uncertainty | Screen 1 (c); the condition chip in the header; Screen 3 (probability inputs shown / hidden / disabled); Screen 4 (b). |
-| Expected value | Screen 4 (b): probability x payoff with the arithmetic visible under risk; "Not applicable" under certainty; a refusal panel under uncertainty. |
-| The four lenses (Bolman & Deal's four frames) | Screen 2 (b): four cards, 0/4 progress, each needs a one-line answer before scoring. |
-| Weighted decision matrix | Screen 2 (d, e): weights must total 100%, criteria locked before scoring. Screen 4 (a): matrix and diverging bar chart. |
-| Groupthink | Screen 3: hidden, independent scoring, one member at a time, with the definition as caption. |
-| Devil's advocate | Screen 2 (a): role assigned. Screen 4 (d): required case of 80+ characters; the decision stays blurred until it is filed. |
-| Escalation of commitment | Screen 4 (e) and Screen 5: an editable escalation trigger with a number or date, on every outcome. |
+| Overconfidence | Screen 2: leaders seal a prediction and a confidence before any evidence. Screen 4 (b): the overconfidence panel compares each prediction with the real clash and gives a verdict. |
+| Groupthink | Screen 3: hidden, one-at-a-time scoring so the acquiring side's leaders cannot anchor the room. |
+| Decisions under uncertainty | Screen 3: an evidence tag on every practice. Screen 4 (c): evidence counts with a flag at 50%+ uncertainty. |
+| Hypotheses and cheap experiments | Screen 4 (d): when the top practice is assumed (R3), the app refuses to rank and issues one experiment with a hypothesis, a test and a success condition. |
+| Evidence-based decisions | Screen 4 (d): the R4 finding names the evidence it rests on. |
+| Escalation of commitment | Screen 4 (d) and Screen 5: an editable revisit trigger on every outcome. |
 
 ## Run it locally
 
@@ -56,4 +56,4 @@ npm run dev
 # open http://localhost:3000
 ```
 
-No environment variables, no API keys. State lives in React state and localStorage; the share link carries the whole decision as base64 JSON in the `?d=` query parameter.
+No environment variables, no API keys. State lives in React state and localStorage; the share link carries the whole merger as base64 JSON in the `?d=` query parameter.
